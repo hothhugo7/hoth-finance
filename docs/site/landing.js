@@ -37,7 +37,7 @@
   $$(".revelar, .card, .degrau, .chip .cont").forEach((el) => obs.observe(el));
 
   /* ---------- texto rotativo do título ---------- */
-  const frases = ["se faz sozinho", "aprende com você", "confere cada boleto", "não perde nada"];
+  const frases = ["se faz sozinho", "registra quem mudou o quê", "cruza todas as fontes", "confere cada boleto", "não perde nada"];
   const rot = $("#rotativo");
   if (!calmo) {
     let i = 0, j = frases[0].length, apagando = true;

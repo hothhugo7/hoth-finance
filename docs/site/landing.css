@@ -251,3 +251,11 @@ h2 { font-size: clamp(32px, 4.6vw, 54px); line-height: 1.08; font-weight: 700; }
   .lado { padding: 28px; } .lado ul { font-size: 14px; } .tempo { font-size: 26px; }
   .arq-fio { width: 2px; height: 26px; flex-basis: 100%; max-width: 2px; }
 }
+
+/* Para o gestor */
+.gestor .cards { grid-template-columns: repeat(2, 1fr); }
+.gestor-lead { color: var(--texto-2); margin: 14px auto 0; font-size: 17px; max-width: 560px; }
+.gestor-resultado { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borda); font-weight: 600; font-size: 14px;
+  letter-spacing: .2px; color: var(--texto); }
+.gestor-resultado::before { content: "→ "; color: var(--verde, #5fbf8a); }
+@media (max-width: 860px) { .gestor .cards { grid-template-columns: 1fr; } }

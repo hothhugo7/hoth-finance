@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hoth Finance — Fechamento financeiro inteligente</title>
-<meta name="description" content="Importa extratos, classifica sozinho, concilia contas a pagar e entrega DFC, DRE e fluxo de caixa. Por Hoth Solutions.">
+<title>Hoth Finance — Gestão financeira com dados confiáveis</title>
+<meta name="description" content="Banco de dados auditável, log de alterações por usuário, várias fontes de dados cruzadas e automação: DRE, DFC e fluxo de caixa prontos para decidir. Por Hoth Solutions.">
 <link rel="icon" href="site/hoth.ico?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site/base.css">
-<link rel="stylesheet" href="site/landing.css?v=3">
+<link rel="stylesheet" href="site/landing.css?v=4">
 </head>
 <body>
 <div class="progresso" id="progresso"></div>
@@ -18,6 +18,7 @@
 <header class="nav" id="nav">
   <a href="#topo" class="nav-logo"><img src="site/logo_hoth_horizontal.png" alt="Hoth Solutions"></a>
   <nav class="nav-links">
+    <a href="#gestor">Para o gestor</a>
     <a href="#como">Como funciona</a>
     <a href="#recursos">Recursos</a>
     <a href="#conciliacao">Conciliação</a>
@@ -31,10 +32,11 @@
   <canvas id="rede"></canvas>
   <div class="hero-brilho"></div>
   <div class="hero-texto">
-    <span class="selo revelar"><span class="ponto-vivo"></span> Em produção num supermercado real</span>
-    <h1 class="revelar">O fechamento financeiro<br>que <span class="prata" id="rotativo">se faz sozinho</span><span class="caret">|</span></h1>
-    <p class="revelar">Arraste o extrato. O Hoth Finance classifica cada lançamento, confere cada boleto pago e entrega
-      DFC, DRE e fluxo de caixa prontos, com auditoria de tudo o que mudou.</p>
+    <span class="selo revelar"><span class="ponto-vivo"></span> Em produção num supermercado real · banco de dados na rede</span>
+    <h1 class="revelar">O financeiro<br>que <span class="prata" id="rotativo">se faz sozinho</span><span class="caret">|</span></h1>
+    <p class="revelar">Extratos, caixa da loja, contas a pagar, fatura do cartão e relatórios do ERP cruzados num
+      <b>banco de dados auditável</b>. Cada alteração fica registrada <b>por usuário</b>, com o antes e o depois — e a DRE,
+      a DFC e o fluxo de caixa chegam prontos para decidir.</p>
     <div class="hero-acoes revelar">
       <a href="demo.html" class="botao primario">Testar aplicativo agora <span class="seta">→</span></a>
       <a href="#como" class="botao">Ver como funciona</a>
@@ -47,7 +49,7 @@
       <div class="varredura"></div>
     </div>
     <div class="chip chip-a"><b class="cont" data-ate="1512">0</b><small>lançamentos importados</small></div>
-    <div class="chip chip-b"><span class="ok-bola">✓</span><div><b>Boleto conciliado</b><small>código + documento</small></div></div>
+    <div class="chip chip-b"><span class="ok-bola">✓</span><div><b>Alteração registrada</b><small>quem · quando · antes → depois</small></div></div>
     <div class="chip chip-c"><b class="cont" data-ate="94" data-suf="%">0</b><small>classificados sozinhos</small></div>
   </div>
   <a href="#numeros" class="rolar">role<span></span></a>
@@ -57,18 +59,45 @@
 <div class="faixa">
   <div class="faixa-trilho">
     <span>Santander .xlsx</span><span>Cora .ofx</span><span>Lotérica / RET .xls</span><span>Fatura do cartão .pdf</span>
-    <span>Caixa da loja</span><span>Comprovantes</span><span>Malote</span><span>Excel DFC + DRE</span>
+    <span>Caixa da loja</span><span>Comprovantes</span><span>Malote</span><span>Curva ABC do ERP</span><span>Banco SQLite</span>
     <span>Santander .xlsx</span><span>Cora .ofx</span><span>Lotérica / RET .xls</span><span>Fatura do cartão .pdf</span>
-    <span>Caixa da loja</span><span>Comprovantes</span><span>Malote</span><span>Excel DFC + DRE</span>
+    <span>Caixa da loja</span><span>Comprovantes</span><span>Malote</span><span>Curva ABC do ERP</span><span>Banco SQLite</span>
   </div>
 </div>
 
 <!-- NÚMEROS -->
 <section class="numeros" id="numeros">
-  <div class="numero revelar"><b class="cont" data-ate="7">0</b><span>formatos de extrato lidos sem digitação</span></div>
-  <div class="numero revelar"><b class="cont" data-ate="500" data-pre="+">0</b><span>regras aprendidas com o uso real</span></div>
-  <div class="numero revelar"><b class="cont" data-ate="7">0</b><span>provas de pagamento em cascata</span></div>
-  <div class="numero revelar"><b class="cont" data-ate="100" data-suf="%">0</b><span>das gravações com backup e histórico</span></div>
+  <div class="numero revelar"><b class="cont" data-ate="8" data-pre="+">0</b><span>fontes de dados cruzadas numa análise só</span></div>
+  <div class="numero revelar"><b class="cont" data-ate="100" data-suf="%">0</b><span>das alterações com autor, data e antes → depois</span></div>
+  <div class="numero revelar"><b class="cont" data-ate="37997">0</b><span>lançamentos migrados para o banco sem nenhuma diferença</span></div>
+  <div class="numero revelar"><b class="cont" data-ate="80" data-suf="%">0</b><span>menos tempo no dia a dia do financeiro</span></div>
+</section>
+
+<!-- PARA O GESTOR -->
+<section class="recursos gestor" id="gestor">
+  <div class="secao-titulo revelar">
+    <span class="rotulo">Para o gestor</span>
+    <h2>Menos tempo montando números,<br><span class="prata">mais tempo decidindo com eles</span></h2>
+    <p class="gestor-lead">O que muda para quem responde pelo resultado da empresa.</p>
+  </div>
+  <div class="cards">
+    <article class="card revelar" data-tilt><div class="card-icone">◎</div><h3>Números em que dá para confiar</h3>
+      <p>Extratos de vários bancos, caixa da loja, contas a pagar, fatura do cartão e relatórios do ERP entram no mesmo
+        banco de dados e são cruzados. A DRE mostra de onde vem cada valor, com um clique.</p>
+      <div class="gestor-resultado">Fechamento conferido, não estimado</div></article>
+    <article class="card revelar" data-tilt><div class="card-icone">☰</div><h3>Log de alterações por usuário</h3>
+      <p>Cada lançamento incluído, corrigido ou reclassificado guarda quem fez, quando, o antes, o depois e o motivo.
+        O histórico não pode ser editado nem apagado — nem pelo administrador.</p>
+      <div class="gestor-resultado">Auditoria pronta, sem caça a culpados</div></article>
+    <article class="card revelar" data-tilt><div class="card-icone">⛨</div><h3>Banco de dados, não planilha solta</h3>
+      <p>Cada gravação é uma transação com verificação de integridade, espelho atualizado e cópia guardada a cada mês
+        fechado. Perfis de acesso: quem consulta não altera — bloqueado no servidor.</p>
+      <div class="gestor-resultado">Dados seguros, histórico preservado</div></article>
+    <article class="card revelar" data-tilt><div class="card-icone">⚡</div><h3>Automação que devolve horas</h3>
+      <p>Importação de extratos, classificação que aprende, conciliação de boletos em sete provas e relatórios em PDF
+        para a reunião. A equipe revisa só o que é exceção.</p>
+      <div class="gestor-resultado">De 1h–2h para ≈ 20 min por dia</div></article>
+  </div>
 </section>
 
 <!-- COMO FUNCIONA (scroll fixo) -->
@@ -233,6 +262,6 @@
   <a href="https://github.com/hothhugo7/hoth-finance">Código no GitHub</a>
 </footer>
 
-<script src="site/landing.js?v=3"></script>
+<script src="site/landing.js?v=4"></script>
 </body>
 </html>
