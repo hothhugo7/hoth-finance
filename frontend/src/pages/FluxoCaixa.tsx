@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileSpreadsheet, Lightbulb, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, FileUp, Lightbulb, Plus, Tags, Trash2 } from "lucide-react";
 import { api, dataBR, dinheiro, Fluxo, valorBR } from "../api";
 import { Carregando, DataInput, Metrica, useAviso } from "../components/ui";
+import { FluxoRealizado } from "./FluxoRealizado";
+import { PainelRealizado } from "./PainelCaixa";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const somar = (d: Date, dias: number) => { const n = new Date(d); n.setDate(n.getDate() + dias); return n; };
@@ -15,7 +17,39 @@ const ATALHOS: { rotulo: string; periodo: () => [Date, Date] }[] = [
   { rotulo: "Próximo mês", periodo: () => { const h = hoje(); return [new Date(h.getFullYear(), h.getMonth() + 1, 1), new Date(h.getFullYear(), h.getMonth() + 2, 0)]; } },
 ];
 
-export function FluxoCaixa() {
+export type ModoFluxo = "projetado" | "realizado";
+
+/** Fluxo de Caixa com duas visões: Projetado (boletos e entradas previstas) e Realizado (DFC da planilha). */
+export function FluxoCaixa({ modo, aoMudarModo }: { modo: ModoFluxo; aoMudarModo: (m: ModoFluxo) => void }) {
+  const alternador = (
+    <div className="segmentos alterna-fluxo" role="tablist" aria-label="Visão do fluxo de caixa">
+      <button role="tab" aria-selected={modo === "projetado"} className={modo === "projetado" ? "ativo" : ""} onClick={() => aoMudarModo("projetado")}>Projetado</button>
+      <button role="tab" aria-selected={modo === "realizado"} className={modo === "realizado" ? "ativo" : ""} onClick={() => aoMudarModo("realizado")}>Realizado (DFC)</button>
+    </div>
+  );
+  if (modo === "realizado") {
+    return (
+      <section className="pagina">
+        <header className="pagina-cab">
+          <div>
+            <h1>Fluxo de Caixa</h1>
+            <p className="sub">Realizado: o que entrou e saiu dos bancos, pela data do pagamento — a mesma conta da aba DFC da planilha.</p>
+          </div>
+          {alternador}
+        </header>
+        <PainelRealizado />
+        <h2 className="titulo-secao">DFC por conta</h2>
+        <FluxoRealizado />
+      </section>
+    );
+  }
+  return <FluxoProjetado alternador={alternador} />;
+}
+
+/** Cash Flow Forecasting (menu): o manuseio do projetado. O dashboard dele fica em Ver KPI's. */
+export function CashFlowForecasting() { return <FluxoProjetado alternador={null} />; }
+
+function FluxoProjetado({ alternador }: { alternador: React.ReactNode }) {
   const [de, setDe] = useState<string | null>(iso(hoje()));
   const [ate, setAte] = useState<string | null>(iso(somar(hoje(), 29)));
   const [dados, setDados] = useState<Fluxo | null>(null);
@@ -59,14 +93,19 @@ export function FluxoCaixa() {
     <section className="pagina">
       <header className="pagina-cab">
         <div>
-          <h1>Fluxo de Caixa</h1>
-          <p className="sub">Quanto entra e quanto sai no período. Até ontem, o que foi pago (realizado); de hoje em diante, os boletos em
+          <h1>Cash Flow Forecasting</h1>
+          <p className="sub">Fluxo de caixa projetado: importe as contas a pagar, lance as receitas previstas e classifique mercadoria e despesa. Quanto entra e quanto sai no período. Até ontem, o que foi pago (realizado); de hoje em diante, os boletos em
             aberto e as entradas que você lançar (projetado).</p>
         </div>
+        {alternador}
+        <div className="acoes-cab">
+        <a className="botao discreto" href="#/pagar" title="Importar os títulos do RET (contas a pagar)"><FileUp size={15} /> Importar contas a pagar</a>
+        <a className="botao discreto" href="#/config/categorias-fluxo" title="Classificar fornecedores em mercadoria, despesa ou financeiro"><Tags size={15} /> Classificar fornecedores</a>
         <button className="botao" disabled={!!ocupado} onClick={() => rodar("Atualizando a planilha…", api.fluxoPlanilha)}
                 title={dados?.planilha}>
           <FileSpreadsheet size={16} /> Atualizar planilha
         </button>
+        </div>
       </header>
 
       {ocupado && <Carregando texto={ocupado} />}

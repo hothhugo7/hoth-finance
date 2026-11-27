@@ -3,8 +3,9 @@
 **Fechamento financeiro e fluxo de caixa para supermercados, com classificação que aprende e conciliação automática.**
 
 App desktop feito para o dia a dia do financeiro de um supermercado. Ele importa extratos bancários, classifica cada
-lançamento no plano de contas, confere as contas a pagar com os pagamentos e mantém a planilha de fechamento
-(DFC + DRE) e o fluxo de caixa sempre atualizados, sem digitação manual.
+lançamento no plano de contas, confere as contas a pagar com os pagamentos e entrega a **DRE e a DFC gerenciais** e o
+fluxo de caixa sempre atualizados, sem digitação manual. Os dados ficam num **banco SQLite auditável** — a planilha de
+Excel que existia antes foi migrada com conferência campo a campo e cenários comparados.
 
 **[▶ Ver a apresentação e testar no navegador](https://hothhugo7.github.io/hoth-finance/)**
 
@@ -16,11 +17,15 @@ lançamento no plano de contas, confere as contas a pagar com os pagamentos e ma
 
 ## Telas
 
-| Contas a pagar conciliadas | Fluxo de caixa |
+| DRE Gerencial | DFC (fluxo de caixa realizado) |
 |---|---|
-| ![Contas a Pagar](docs/prints/pagar.png) | ![Fluxo de Caixa](docs/prints/fluxo.png) |
-| **Importar extrato** | **Categorias por fornecedor** |
-| ![Importar](docs/prints/importar.png) | ![Configurações](docs/prints/config.png) |
+| ![DRE](docs/prints/dre.png) | ![DFC](docs/prints/dfc.png) |
+| **Histórico de alterações (antes → depois)** | **Entrada com perfis** |
+| ![Histórico](docs/prints/historico.png) | ![Entrada](docs/prints/entrada.png) |
+| **Contas a pagar conciliadas** | **Lançamentos** |
+| ![Contas a Pagar](docs/prints/pagar.png) | ![Lançamentos](docs/prints/lancamentos.png) |
+| **Importar extrato** | **Usuários** |
+| ![Importar](docs/prints/importar.png) | ![Usuários](docs/prints/usuarios.png) |
 
 ## O problema
 
@@ -52,8 +57,19 @@ conferência e o fluxo saía desatualizado.
   sua conta.
 - **Fluxo de caixa**: entradas e saídas por categoria e por dia (pago na data do pagamento, em aberto no vencimento).
 - **Plano de contas editável**: criar, mesclar e reordenar contas e grupos. A DFC e a DRE se refazem sozinhas.
-- **Segurança da planilha**: toda gravação exige o arquivo fechado, guarda uma versão no backup e registra a
-  operação numa aba de auditoria. Qualquer versão anterior pode ser restaurada.
+- **DRE e DFC gerenciais**: mês a mês ou acumulado, analítico ou sintético, com detalhe de onde vem cada valor,
+  marca de conta zerada fora do padrão, fechamento/reabertura do mês e PDF para reunião. Lançamentos manuais e
+  comentários direto no app.
+- **Banco de dados auditável (SQLite)**: cada gravação numa transação exclusiva, `integrity_check`, espelho atualizado
+  pela API de backup do SQLite e uma cópia por mês fechado. Trava de gravador atômica para uso em pasta de rede.
+- **Histórico que não se apaga**: gatilhos do SQLite recusam UPDATE/DELETE no histórico; cada alteração registra
+  quem, quando, tela, registro e **antes → depois** só dos campos que mudaram, na mesma transação do dado.
+- **Usuários e perfis**: Administrador e Consulta, senha com scrypt + sal, sessão só em memória, bloqueio após
+  tentativas erradas. O perfil Consulta recebe 403 em toda rota que não é leitura (bloqueio por método no servidor).
+- **Migração planilha → banco com prova**: conferência estrita (tipo + valor, posição a posição) de todas as tabelas,
+  regras e indicadores dos 12 meses; 20 cenários (importar, reclassificar, editar dado antigo, fatura, fechar e
+  reabrir o mês…) feitos na planilha-cópia e no banco-cópia e comparados; relatório de validação arquivado; troca
+  com confirmação, gerada da cópia congelada validada, e caminho de volta.
 
 ## Tecnologias
 
@@ -61,7 +77,8 @@ conferência e o fluxo saía desatualizado.
 - **Frontend**: React 18 + TypeScript, Vite
 - **Desktop**: pywebview (janela nativa) e PyInstaller (instalador)
 - **Planilhas e documentos**: openpyxl, xlrd, Excel COM (pywin32), pypdf, msoffcrypto-tool
-- **Testes**: pytest (47 testes)
+- **Dados**: SQLite (stdlib), com histórico append-only por gatilhos
+- **Testes**: pytest (215 testes)
 
 ## Arquitetura
 
@@ -72,8 +89,11 @@ frontend/ (React + TS)  ──HTTP──▶  hoth/web/api.py (FastAPI)  ──�
                                                                   ├─ conciliacao.py   contas a pagar × pagamentos
                                                                   ├─ fatura.py        PDF da fatura do cartão
                                                                   ├─ fluxo.py         fluxo de caixa projetado
-                                                                  ├─ gravacao.py      escrita segura + backup + auditoria
-                                                                  └─ modelo.py        planilha DFC/DRE por fórmulas
+                                                                  ├─ dre.py           DRE gerencial
+                                                                  ├─ banco/           SQLite: esquema, gravação, histórico,
+                                                                  │                   conferência, cenários, troca
+                                                                  ├─ acesso.py        usuários, senhas (scrypt), sessões
+                                                                  └─ fonte.py         planilha ou banco, mesma interface
 ```
 
 O app roda só na máquina local (127.0.0.1), dentro de uma janela própria.
@@ -98,6 +118,8 @@ Testes:
 ```
 
 O `gerar_demo.py` cria em `Demo/` uma planilha com 1.512 lançamentos fictícios e um contas a pagar de exemplo.
+O `gerar_demo_banco.py <senha>` gera dela o banco de demonstração (`Demo/Hoth.db`) com usuários fictícios e algumas
+alterações no histórico; abra com `python -m hoth.web.servidor --config Demo\hoth_demo_banco.json`.
 
 O guia completo de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
 

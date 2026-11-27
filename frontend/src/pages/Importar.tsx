@@ -64,7 +64,7 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
   const gravar = async () => {
     if (!previa) return;
     setConfirmar(false);
-    setOcupado("Gravando na planilha (backup, Excel, conferência)…");
+    setOcupado("Gravando os lançamentos (backup e conferência)…");
     try {
       const r = await api.gravar(previa.token, escolhas);
       setResultado(r);
@@ -87,7 +87,7 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
         </div>
         {previa && (
           <button className="botao primario" disabled={!!ocupado || !previa.novos.length} onClick={() => setConfirmar(true)}>
-            <Save size={16} /> Gravar na planilha
+            <Save size={16} /> Gravar lançamentos
           </button>
         )}
       </header>
@@ -121,7 +121,7 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
         <div className="cartao cartao-ok">
           <h2><CheckCircle2 size={18} /> Gravado</h2>
           <p>{resultado.detalhe}</p>
-          {resultado.duplicados_ignorados > 0 && <p>{resultado.duplicados_ignorados} já estavam na planilha e foram ignorados.</p>}
+          {resultado.duplicados_ignorados > 0 && <p>{resultado.duplicados_ignorados} já estavam gravados e foram ignorados.</p>}
           {resultado.saldos.map((s) => <p key={s}>Saldo: {s}</p>)}
           {resultado.backup && <p className="nota">Versão anterior guardada em <code>{resultado.backup}</code></p>}
           <button className="botao" onClick={() => setResultado(null)}><FileUp size={16} /> Importar outro extrato</button>
@@ -132,7 +132,7 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
         <>
           <div className="grade-metricas">
             <Metrica rotulo={`${previa.banco} — ${previa.arquivo}`} valor={previa.lidos} detalhe="lançamentos no extrato" />
-            <Metrica rotulo="Já estavam na planilha" valor={previa.ja_existem} detalhe="serão ignorados" />
+            <Metrica rotulo="Já estavam gravados" valor={previa.ja_existem} detalhe="serão ignorados" />
             <Metrica rotulo="Novos com conta proposta" valor={contagem.auto} tom="ok" />
             <Metrica rotulo="Para revisar" valor={contagem.revisar} tom={contagem.revisar ? "alerta" : "ok"}
                      detalhe={`${contagem.semConta} ainda sem conta`} />
@@ -154,7 +154,7 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
           </div>
 
           {previa.novos.length === 0 ? (
-            <div className="cartao"><p>Tudo o que está neste extrato já está na planilha. Nada a gravar.</p></div>
+            <div className="cartao"><p>Tudo o que está neste extrato já está gravado. Nada a gravar.</p></div>
           ) : (
             <div className="tabela-rolagem">
               <table className="tabela tabela-previa">
@@ -207,12 +207,12 @@ export function Importar({ contas, aoGravar }: { contas: string[]; aoGravar: () 
       )}
 
       {confirmar && previa && (
-        <Modal titulo="Gravar na planilha" aoFechar={() => setConfirmar(false)}
+        <Modal titulo="Gravar lançamentos" aoFechar={() => setConfirmar(false)}
                acoes={<><button className="botao" onClick={() => setConfirmar(false)}>Voltar</button>
                  <button className="botao primario" onClick={gravar}><Save size={16} /> Gravar</button></>}>
           <p><strong>{previa.novos.length}</strong> lançamentos novos do {previa.banco} serão gravados.</p>
           {contagem.semConta > 0 && <p className="alerta">{contagem.semConta} ficarão sem classificação (aparecem na DFC como "Sem classificação" e podem ser classificados depois em Lançamentos).</p>}
-          <p className="nota">Antes de gravar, a versão atual da planilha vai para a pasta BKP. A planilha precisa estar fechada no Excel.</p>
+          <p className="nota">Antes de gravar é feito um backup; a alteração fica no histórico (Configurações → Histórico de alterações).</p>
         </Modal>
       )}
     </section>

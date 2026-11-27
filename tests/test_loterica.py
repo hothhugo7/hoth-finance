@@ -20,7 +20,7 @@ def linha(doc, fornecedor, pago):
 def test_ret_vira_saidas_da_caixa_loja():
     r = ler_ret_loterica("loterica.xls", [
         CAB,
-        linha(429686.0, "00025 - DISTRIBUIDORA ALFA LTDA", 573.32),
+        linha(429686.0, "00025 - ACUCAREIRA BOA VISTA LTDA", 573.32),
         linha("002207399", "00726 - COOPERATIVA CENTRAL AURORA ", 365.75),
         linha("002207400", "00726 - COOPERATIVA CENTRAL AURORA ", 365.75),
         ["", "", "", "", "", "", "", "", "", "", ""],
@@ -32,7 +32,7 @@ def test_ret_vira_saidas_da_caixa_loja():
     assert l[1]["descricao"] == "00726 - COOPERATIVA CENTRAL AURORA"
     # Mesmo ID do histórico migrado (sem documento); boletos iguais no dia separados pela ocorrência.
     assert l[0]["id"] == id_lancamento("Caixa Loja", dt.date(2026, 9, 23), -573.32,
-                                       "00025 - DISTRIBUIDORA ALFA LTDA", "", 1)
+                                       "00025 - ACUCAREIRA BOA VISTA LTDA", "", 1)
     assert l[1]["id"] != l[2]["id"]
 
 

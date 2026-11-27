@@ -51,6 +51,8 @@ def movimentos(titulos: list[dict], resultado: dict, categorias: dict, envio_mal
             data, tipo = envio_malote[r["malote"]], "realizado"
         elif sit == "baixado_sem_prova":
             data, tipo = t["vencimento"], "realizado sem prova"
+            if isinstance(t.get("baixa_ret"), dt.date):   # o relatório de contas pagas diz o dia e o valor da baixa
+                data, valor = t["baixa_ret"], float(t.get("pago_ret") or valor)
         elif sit == "vencido":
             data = hoje
         else:

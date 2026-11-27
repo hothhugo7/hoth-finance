@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site/base.css">
-<link rel="stylesheet" href="site/landing.css?v=2">
+<link rel="stylesheet" href="site/landing.css?v=3">
 </head>
 <body>
 <div class="progresso" id="progresso"></div>
@@ -68,7 +68,7 @@
   <div class="numero revelar"><b class="cont" data-ate="7">0</b><span>formatos de extrato lidos sem digitação</span></div>
   <div class="numero revelar"><b class="cont" data-ate="500" data-pre="+">0</b><span>regras aprendidas com o uso real</span></div>
   <div class="numero revelar"><b class="cont" data-ate="7">0</b><span>provas de pagamento em cascata</span></div>
-  <div class="numero revelar"><b class="cont" data-ate="100" data-suf="%">0</b><span>das gravações com backup e auditoria</span></div>
+  <div class="numero revelar"><b class="cont" data-ate="100" data-suf="%">0</b><span>das gravações com backup e histórico</span></div>
 </section>
 
 <!-- COMO FUNCIONA (scroll fixo) -->
@@ -134,8 +134,12 @@
     <article class="card revelar" data-tilt><div class="card-icone">◷</div><h3>Fluxo de caixa vivo</h3>
       <p>Pago na data do pagamento, em aberto no vencimento. A projeção se refaz a cada importação.</p>
       <svg class="mini-linha" viewBox="0 0 200 50"><path d="M0 40 L30 32 L60 36 L90 20 L120 26 L150 12 L200 8"/></svg></article>
-    <article class="card revelar" data-tilt><div class="card-icone">⛨</div><h3>Nada se perde</h3>
-      <p>Toda gravação exige o arquivo fechado, faz backup e registra auditoria. Qualquer versão volta com um clique.</p></article>
+    <article class="card revelar" data-tilt><div class="card-icone">⛨</div><h3>Banco de dados auditável</h3>
+      <p>SQLite com transação a cada gravação, espelho atualizado e histórico que ninguém consegue editar ou apagar: quem, quando, antes → depois.</p></article>
+    <article class="card revelar" data-tilt><div class="card-icone">∑</div><h3>DRE e DFC gerenciais</h3>
+      <p>Comparado mês a mês ou acumulado, analítico ou sintético, com marca de conta zerada fora do padrão e PDF pronto para a reunião.</p></article>
+    <article class="card revelar" data-tilt><div class="card-icone">◉</div><h3>Usuários e perfis</h3>
+      <p>Administrador grava; Consulta só vê — bloqueado no servidor. Senha com scrypt, sessão que some ao fechar o app.</p></article>
     <article class="card revelar" data-tilt><div class="card-icone">⌗</div><h3>Plano de contas editável</h3>
       <p>Crie, mescle e reordene contas e grupos. DFC e DRE se reconstroem por fórmulas, sem quebrar.</p></article>
   </div>
@@ -186,6 +190,10 @@
 <section class="galeria">
   <div class="secao-titulo revelar"><span class="rotulo">Telas reais</span><h2>O app <span class="prata">por dentro</span></h2></div>
   <div class="trilho-galeria" id="galeria">
+    <figure data-tilt><img src="prints/dre.png" alt="DRE Gerencial"><figcaption>DRE Gerencial mês a mês</figcaption></figure>
+    <figure data-tilt><img src="prints/historico.png" alt="Histórico de alterações"><figcaption>Histórico: antes → depois</figcaption></figure>
+    <figure data-tilt><img src="prints/dfc.png" alt="DFC"><figcaption>DFC — fluxo de caixa realizado</figcaption></figure>
+    <figure data-tilt><img src="prints/entrada.png" alt="Entrada"><figcaption>Entrada com perfis</figcaption></figure>
     <figure data-tilt><img src="prints/pagar.png" alt="Contas a pagar"><figcaption>Contas a pagar conciliadas</figcaption></figure>
     <figure data-tilt><img src="prints/fluxo.png" alt="Fluxo de caixa"><figcaption>Fluxo de caixa</figcaption></figure>
     <figure data-tilt><img src="prints/importar.png" alt="Importar extrato"><figcaption>Importar extrato</figcaption></figure>
@@ -203,11 +211,11 @@
     <div class="arq-fio"><i></i></div>
     <div class="arq-no destaque"><small>Núcleo</small><b>Leitores · Classificador · Conciliação · Fluxo</b></div>
     <div class="arq-fio"><i></i></div>
-    <div class="arq-no"><small>Planilha</small><b>openpyxl · Excel COM · backup + auditoria</b></div>
+    <div class="arq-no"><small>Dados</small><b>SQLite · histórico append-only · espelho + cópia por fechamento</b></div>
   </div>
   <div class="pilhas">
     <span>Python 3.12</span><span>FastAPI</span><span>React</span><span>TypeScript</span><span>pywebview</span>
-    <span>PyInstaller</span><span>openpyxl</span><span>pypdf</span><span>pytest · 47 testes</span>
+    <span>PyInstaller</span><span>SQLite</span><span>openpyxl</span><span>pypdf</span><span>pytest · 215 testes</span>
   </div>
 </section>
 
@@ -225,6 +233,6 @@
   <a href="https://github.com/hothhugo7/hoth-finance">Código no GitHub</a>
 </footer>
 
-<script src="site/landing.js?v=2"></script>
+<script src="site/landing.js?v=3"></script>
 </body>
 </html>

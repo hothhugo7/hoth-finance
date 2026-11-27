@@ -17,7 +17,7 @@ OFX = """OFXHEADER:100
 <DTPOSTED>20260930000000[0:GMT]</DTPOSTED>
 <TRNAMT>-458.15</TRNAMT>
 <FITID>e4be1f0e</FITID>
-<MEMO>Transf Pix enviada - MARIA DA SILVA EXEMPLO - 123.456.789-09</MEMO>
+<MEMO>Transf Pix enviada - YASMIN SAVOY MENEZES - 524.804.368-96</MEMO>
 </STMTTRN>
 <STMTTRN>
 <TRNTYPE>DEBIT</TRNTYPE>
@@ -34,7 +34,7 @@ def test_ofx_cora_monta_descricao_igual_ao_historico(tmp_path):
     f.write_text(OFX, encoding="utf-8")
     e = ler_ofx_cora(f)
     l1, l2 = e["lancamentos"]  # ordenados por data
-    assert l2["descricao"] == "Transf Pix enviadaMARIA DA SILVA EXEMPLO" and l2["cpf_cnpj"] == "123.456.789-09"
+    assert l2["descricao"] == "Transf Pix enviadaYASMIN SAVOY MENEZES" and l2["cpf_cnpj"] == "524.804.368-96"
     assert l1["descricao"] == "Pgto QR Code PixAMBEV S.A. - CDD MOGIMIRIM"  # nome com " - " no meio
     assert e["saldo_final"] == 4178.40 and l2["documento"] == "e4be1f0e"
 
@@ -98,3 +98,16 @@ def test_editor_plano_criar_renomear_mesclar():
         ed.aplicar({"tipo": "criar_conta", "nome": "embalagens", "grupo": "04"})  # nome repetido
     with pytest.raises(ErroPlano):
         ed.aplicar({"tipo": "criar_conta", "nome": "X", "grupo": "04", "campo_que_nao_existe": 1})
+
+
+def test_pagamento_de_titulo_sem_comprovante_sempre_vai_para_revisao():
+    from hoth.classificador import Classificador
+    hist = [{"id": f"H{i}", "banco": "Santander", "descricao": d, "valor": -100.0, "conta": "OUTRAS SAIDAS"}
+            for i, d in enumerate(["PGTO FORNEC TIT PROPRIOS 4204.4907055541"] * 30 + ["PAGAMENTO DE TITULO 4204.4907055541"] * 30)]
+    hist += [{"id": "B1", "banco": "Santander", "descricao": "PAGAMENTO DE BOLETO OUTROS BANCOS LACTVIT LATICINIOS", "valor": -50.0, "conta": "LATICINIOS"},
+             {"id": "B2", "banco": "Santander", "descricao": "PAGAMENTO DE BOLETO OUTROS BANCOS LACTVIT LATICINIOS", "valor": -60.0, "conta": "LATICINIOS"}]
+    clf = Classificador(hist)
+    for d in ("PGTO FORNEC TIT PROPRIOS 4204.4907055541", "PAGAMENTO DE TITULO 4204.4907055541"):
+        l = {"banco": "Santander", "descricao": d, "valor": -77.0}
+        assert clf.classificar(l).conta == ""                       # o histórico do número da conta não decide
+        assert clf.classificar(l, "LACTVIT LATICINIOS LIMITADA").conta == "LATICINIOS"   # o comprovante decide

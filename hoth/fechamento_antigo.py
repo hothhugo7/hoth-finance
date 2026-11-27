@@ -1,4 +1,4 @@
-"""Leitura da planilha antiga "01. FECHAMENTO FINANCEIRO EXEMPLO - 2026.xlsx".
+"""Leitura da planilha antiga "01. FECHAMENTO FINANCEIRO EXEMPLO E JM - 2026.xlsx".
 
 Só lê. Produz a estrutura (grupos, contas, bancos), os lançamentos de 2026, os
 ajustes manuais escondidos nas fórmulas da DRE, o orçamento (PREV) e os valores

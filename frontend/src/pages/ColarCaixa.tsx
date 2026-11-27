@@ -99,7 +99,7 @@ export function ColarCaixa({ contas, aoGravar }: { contas: string[]; aoGravar: (
   const gravar = async () => {
     if (!linhas) return;
     setConfirmar(false);
-    setOcupado("Gravando na planilha (backup, Excel, conferência)…");
+    setOcupado("Gravando os lançamentos (backup e conferência)…");
     try {
       const r = await api.caixaGravar(linhas);
       setResultado(r);
@@ -123,7 +123,7 @@ export function ColarCaixa({ contas, aoGravar }: { contas: string[]; aoGravar: (
         </div>
         {linhas && (
           <button className="botao primario" disabled={!!ocupado || !resumo.marcadas} onClick={() => setConfirmar(true)}>
-            <Save size={16} /> Gravar {resumo.marcadas} na planilha
+            <Save size={16} /> Gravar {resumo.marcadas} lançamentos
           </button>
         )}
       </header>
@@ -134,7 +134,7 @@ export function ColarCaixa({ contas, aoGravar }: { contas: string[]; aoGravar: (
         <div className="cartao cartao-ok">
           <h2><CheckCircle2 size={18} /> Gravado</h2>
           <p>{resultado.detalhe}</p>
-          {resultado.duplicados_ignorados > 0 && <p>{resultado.duplicados_ignorados} já estavam na planilha e foram ignorados.</p>}
+          {resultado.duplicados_ignorados > 0 && <p>{resultado.duplicados_ignorados} já estavam gravados e foram ignorados.</p>}
           {resultado.backup && <p className="nota">Versão anterior guardada em <code>{resultado.backup}</code></p>}
         </div>
       )}
@@ -225,12 +225,12 @@ export function ColarCaixa({ contas, aoGravar }: { contas: string[]; aoGravar: (
       )}
 
       {confirmar && linhas && (
-        <Modal titulo="Gravar na planilha" aoFechar={() => setConfirmar(false)}
+        <Modal titulo="Gravar lançamentos" aoFechar={() => setConfirmar(false)}
                acoes={<><button className="botao" onClick={() => setConfirmar(false)}>Voltar</button>
                  <button className="botao primario" onClick={gravar}><Save size={16} /> Gravar</button></>}>
           <p><strong>{resumo.marcadas}</strong> lançamentos da Caixa Loja serão gravados (saldo {dinheiro(resumo.entradas + resumo.saidas)}).</p>
           {resumo.semConta > 0 && <p className="alerta">{resumo.semConta} ficarão sem classificação e podem ser classificados depois em Lançamentos.</p>}
-          <p className="nota">Antes de gravar, a versão atual da planilha vai para a pasta BKP. A planilha precisa estar fechada no Excel.</p>
+          <p className="nota">Antes de gravar é feito um backup; a alteração fica no histórico (Configurações → Histórico de alterações).</p>
         </Modal>
       )}
     </section>

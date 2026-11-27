@@ -85,6 +85,15 @@ def finalizar_no_excel(caminho):
         wb.Close(False)
 
 
+def codigo_celula(v) -> str:
+    """Código de conta lido pelo Excel COM: número inteiro chega como float (301.0) — fica "301", igual ao openpyxl."""
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
 def _colunas(lo) -> dict:
     return {lo.ListColumns(i).Name: i for i in range(1, lo.ListColumns.Count + 1)}
 
@@ -262,6 +271,40 @@ class PlanilhaEmUso:
         info["backup"] = bkp
         return info
 
+    def gravar_ajustes(self, ajustes: list[dict], *, detalhe: str) -> Path:
+        """Reescreve a tabela Ajustes DRE (tbAjustes) com `ajustes` [{ano, mes, conta, tipo, valor, motivo}].
+        A DRE lê essa tabela por fórmula: SOMA acrescenta ao valor do mês, SUBSTITUI troca o valor do mês.
+        Ajuste muda o REALIZADO da DRE; o previsto fica no Orçamento (gravar_orcamento)."""
+        colunas = {"Ano": "ano", "Mês": "mes", "Conta": "conta", "Tipo": "tipo", "Valor": "valor", "Motivo": "motivo"}
+        return self._reescrever_tabela("Ajustes DRE", "tbAjustes", colunas, ajustes, "Ajustes DRE", detalhe, "ajustes dre")
+
+    def gravar_orcamento(self, linhas: list[dict], *, detalhe: str) -> Path:
+        """Reescreve a tabela Orçamento (tbOrc) com `linhas` [{ano, mes, conta, valor}]. A DRE mostra esses valores
+        só na coluna PREV: o orçamento nunca altera o realizado."""
+        colunas = {"Ano": "ano", "Mês": "mes", "Conta": "conta", "Valor": "valor"}
+        return self._reescrever_tabela("Orçamento", "tbOrc", colunas, linhas, "Orçamento", detalhe, "orcamento")
+
+    def _reescrever_tabela(self, aba, tabela, colunas, linhas, acao, detalhe, motivo) -> Path:
+        def gravar(wb, bkp):
+            ws = wb.Worksheets(aba)
+            lo = ws.ListObjects(tabela)
+            cols = _colunas(lo)
+            formula = lo.ListColumns("Código").DataBodyRange.Cells(1, 1).Formula if lo.ListRows.Count else ""
+            while lo.ListRows.Count > 1:
+                lo.ListRows(lo.ListRows.Count).Delete()
+            n = max(1, len(linhas))
+            lo.Resize(ws.Range(lo.Range.Cells(1, 1), lo.Range.Cells(n + 1, lo.ListColumns.Count)))
+            primeira = lo.HeaderRowRange.Row + 1
+            for cab, campo in colunas.items():
+                _bloco(ws, primeira, cols[cab], [a[campo] for a in linhas] or [None])
+            if formula:
+                lo.ListColumns("Código").DataBodyRange.Formula = formula
+            ws.Range(ws.Cells(primeira, cols["Valor"]), ws.Cells(primeira + n - 1, cols["Valor"])).NumberFormat = "#,##0.00"
+            self._auditar(wb, acao, detalhe, len(linhas), "", str(bkp))
+
+        bkp, _ = self._trocar(gravar, motivo)
+        return bkp
+
     def _gravar_saldos(self, wb, saldos) -> list[str]:
         if not saldos:
             return []
@@ -313,6 +356,100 @@ class PlanilhaEmUso:
         return bkp_atual
 
     # --------------------------------------------------------- reclassificação
+    def gravar_dre_manual(self, alteracoes: list[dict], *, detalhe: str) -> dict:
+        """Escreve valores na aba DRE Manual: linha pela coluna A (código da conta, a partir da linha 6), mês m na
+        coluna 3 + m (D = janeiro … O = dezembro). `alteracoes` = [{codigo, mes, valor (None apaga)}]. Backup e Auditoria."""
+        info = {}
+
+        def gravar(wb, bkp):
+            ws = wb.Worksheets("DRE Manual")
+            ultima = ws.UsedRange.Row + ws.UsedRange.Rows.Count
+            linhas = {}
+            for r in range(6, ultima + 1):
+                v = codigo_celula(ws.Cells(r, 1).Value)
+                if v:
+                    linhas.setdefault(v, r)
+            for a in alteracoes:
+                r = linhas.get(str(a["codigo"]))
+                if not r:
+                    raise ValueError(f"Conta {a['codigo']} não tem linha na aba DRE Manual")
+                if not 1 <= int(a["mes"]) <= 12:
+                    raise ValueError(f"Mês inválido: {a['mes']}")
+                ws.Cells(r, 3 + int(a["mes"])).Value = a["valor"]
+            info["alterados"] = len(alteracoes)
+            self._auditar(wb, "DRE Manual", detalhe, len(alteracoes), "", str(bkp))
+
+        bkp, _ = self._trocar(gravar, "dre manual")
+        info["backup"] = bkp
+        return info
+
+    def definir_meses_fechados(self, n: int, *, acao: str, detalhe: str) -> dict:
+        """Grava "Meses fechados" na Capa: a célula com esse texto e o número na primeira célula preenchida à direita
+        (a mesma regra da leitura em planilha_atual.ler). A DRE/RESUMO da planilha leem o nome `MesesFechados`."""
+        if not 0 <= int(n) <= 12:
+            raise ValueError("Meses fechados precisa ficar entre 0 e 12.")
+        info = {}
+
+        def gravar(wb, bkp):
+            alvo = None
+            try:   # o nome definido que as fórmulas da planilha usam (Capa!D38)
+                alvo = wb.Names("MesesFechados").RefersToRange
+            except Exception:
+                ws = wb.Worksheets("Capa")
+                for r in range(1, ws.UsedRange.Row + ws.UsedRange.Rows.Count):
+                    for c in range(1, 20):
+                        if ws.Cells(r, c).Value == "Meses fechados":
+                            alvo = next((ws.Cells(r, x) for x in range(c + 1, c + 15) if ws.Cells(r, x).Value not in (None, "")), None)
+                            break
+                    if alvo is not None:
+                        break
+            if alvo is None:
+                raise ValueError('"Meses fechados" sem número ao lado na Capa.')
+            info["antes"] = int(alvo.Value or 0)
+            alvo.Value = int(n)
+            self._auditar(wb, acao, detalhe, 0, "", str(bkp))
+
+        bkp, _ = self._trocar(gravar, "fechamento do mes")
+        info["backup"] = bkp
+        return info
+
+    EDITAVEIS = {"data": "Data", "descricao": "Descrição", "valor": "Valor", "conta": "Conta", "observacao": "Observação",
+                 "documento": "Documento"}
+
+    def editar_lancamento(self, id_: str, campos: dict, *, origem: str, acao: str, detalhe: str) -> dict:
+        """Altera, no lugar, os `campos` (chaves de EDITAVEIS) de um lançamento já gravado. O ID e a posição da linha
+        ficam iguais, então uma colagem futura do mesmo dia continua reconhecendo a linha. Grava backup e Auditoria."""
+        info = {}
+
+        def trocar(wb, bkp):
+            ws = wb.Worksheets("Lançamentos")
+            lo = ws.ListObjects("tbLanc")
+            cols = _colunas(lo)
+            primeira = lo.HeaderRowRange.Row + 1
+            valores = lo.ListColumns("ID").DataBodyRange.Value if lo.ListRows.Count else ()
+            linhas = [primeira + i for i, r in enumerate(valores) if str(r[0]) == id_]
+            if len(linhas) != 1:
+                raise ValueError(f"Lançamento não encontrado na planilha (já foi alterado?): {id_}")
+            r = linhas[0]
+            for campo, valor in campos.items():
+                cel = ws.Cells(r, cols[self.EDITAVEIS[campo]])
+                if campo == "data":
+                    cel.Value = _excel_data(valor)
+                    cel.NumberFormat = "dd/mm/yyyy"
+                elif campo == "documento":
+                    cel.NumberFormat = "@"
+                    cel.Value = str(valor or "") or None
+                else:
+                    cel.Value = valor if valor not in ("", None) else None
+            if origem is not None:   # sem origem (ex.: só comentário): mantém a que estava
+                ws.Cells(r, cols["Origem"]).Value = origem or None
+            info["alterados"] = 1
+            self._auditar(wb, acao, detalhe, 1, "", str(bkp))
+
+        bkp, _ = self._trocar(trocar, "edicao de lancamento")
+        info["backup"] = bkp
+        return info
+
     def reclassificar(self, ids: list[str], conta: str, origem: str) -> dict:
         """Troca a conta de lançamentos já gravados (identificados pelo ID)."""
         alvo = set(ids)

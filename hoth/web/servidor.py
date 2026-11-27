@@ -31,6 +31,25 @@ def _esperar(porta: int, segundos=20):
     return False
 
 
+def barra_de_titulo(titulo: str, escura: bool):
+    """Barra de título do Windows clara ou escura, acompanhando o tema do app (Windows 10 2004+ e 11)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+        hwnd = user32.FindWindowW(None, titulo)
+        if not hwnd:
+            return
+        valor = wintypes.BOOL(escura)
+        for atributo in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (19 nas versões antigas do Windows 10)
+            if dwm.DwmSetWindowAttribute(hwnd, atributo, ctypes.byref(valor), ctypes.sizeof(valor)) == 0:
+                break
+        # redesenha a moldura na hora (SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED)
+        user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0004 | 0x0020)
+    except (AttributeError, OSError):
+        pass   # fora do Windows ou sem a função: fica a barra padrão
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--porta", type=int, default=8765)
@@ -49,42 +68,83 @@ def main():
     if a.config:
         os.environ["HOTH_CONFIG"] = os.path.abspath(a.config)
 
-    import uvicorn
-
-    from .api import app
-
     porta = _porta_livre(a.porta)
     url = f"http://127.0.0.1:{porta}"
     if a.sem_navegador:
+        import uvicorn
+
+        from .api import app
         print(f"Hoth rodando em {url}")
         uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
         return
 
-    servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=porta, log_level="warning"))
-    threading.Thread(target=servidor.run, daemon=True).start()
-    _esperar(porta)
+    estado = {"servidor": None}
+
+    def subir_servidor():
+        """O que demora (importar a API, ler a planilha na primeira chamada): roda com a janela já aberta."""
+        import uvicorn
+
+        from .api import app
+        servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=porta, log_level="warning"))
+        estado["servidor"] = servidor
+        threading.Thread(target=servidor.run, daemon=True).start()
+        _esperar(porta, 60)
+
     if not a.navegador:
         try:
             import webview
+            titulo = "Hoth Finance"
 
-            class Janela:  # chamado pelo app (F11) para alternar a tela cheia
+            class Janela:  # chamado pelo app: F11 alterna a tela cheia; a troca de tema muda a barra de título
                 def tela_cheia(self):
                     janela.toggle_fullscreen()
 
-            janela = webview.create_window("Hoth Finance", url, width=1440, height=900, min_size=(1100, 700),
-                                           background_color="#0C0D0F", js_api=Janela())
-            webview.start()
-            servidor.should_exit = True
+                def barra_escura(self, escura):
+                    barra_de_titulo(titulo, bool(escura))
+
+            # a janela abre NA HORA com a tela de abertura (a mesma do index.html); o servidor sobe por trás
+            janela = webview.create_window(titulo, html=tela_de_abertura(), width=1440, height=900, min_size=(1100, 700),
+                                           background_color="#0B0C0E", js_api=Janela())
+            janela.events.shown += lambda: barra_de_titulo(titulo, True)
+
+            def ao_abrir():
+                subir_servidor()
+                janela.load_url(url)   # o index.html mostra a mesma abertura até o app ter os primeiros dados
+                try:
+                    from .api import preferencias_ler
+                    barra_de_titulo(titulo, preferencias_ler().get("tema", "escuro") == "escuro")
+                except Exception:
+                    pass
+
+            webview.start(ao_abrir)
+            if estado["servidor"]:
+                estado["servidor"].should_exit = True
             return
         except Exception as e:  # sem WebView2: segue no navegador
             print(f"Janela do app indisponível ({e}); abrindo no navegador.")
+    if not estado["servidor"]:
+        subir_servidor()
     webbrowser.open(url)
     print(f"Hoth rodando em {url} — feche esta janela para encerrar.")
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        servidor.should_exit = True
+        estado["servidor"].should_exit = True
+
+
+def tela_de_abertura() -> str:
+    """HTML da tela de abertura, tirado do index.html do app (entre os marcadores), para a janela mostrar antes do
+    servidor existir. Sem o index (desenvolvimento sem build), uma versão mínima."""
+    from pathlib import Path
+    idx = Path(__file__).resolve().parent / "static" / "index.html"
+    try:
+        t = idx.read_text(encoding="utf-8")
+        estilo = t.split("<!--abertura-estilo-->", 1)[1].split("<!--/abertura-estilo-->", 1)[0]
+        corpo = t.split("<!--abertura-->", 1)[1].split("<!--/abertura-->", 1)[0]
+        return f'<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8">{estilo}</head><body>{corpo}</body></html>'
+    except (OSError, IndexError):
+        return '<html><body style="background:#0b0c0e;color:#ddd;font-family:Segoe UI;display:grid;place-items:center;height:100vh">Abrindo…</body></html>'
 
 
 if __name__ == "__main__":

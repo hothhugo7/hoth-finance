@@ -55,7 +55,7 @@ export function FaturaCartao({ contas, aoGravar }: { contas: string[]; aoGravar:
   const gravar = async () => {
     if (!previa) return;
     setConfirmar(false);
-    setOcupado("Gravando na planilha (backup, Excel, conferência)…");
+    setOcupado("Gravando os lançamentos (backup e conferência)…");
     try {
       const r = await api.faturaGravar(previa.token, escolhas);
       avisar("ok", r.detalhe);
@@ -72,7 +72,7 @@ export function FaturaCartao({ contas, aoGravar }: { contas: string[]; aoGravar:
 
   const desfazerFatura = async (id: string) => {
     setDesfazer(null);
-    setOcupado("Desfazendo (backup, Excel)…");
+    setOcupado("Desfazendo a fatura (backup e conferência)…");
     try {
       avisar("ok", (await api.faturaDesfazer(id)).detalhe);
       aoGravar();
@@ -94,7 +94,7 @@ export function FaturaCartao({ contas, aoGravar }: { contas: string[]; aoGravar:
         </div>
         {previa ? (
           <button className="botao primario" disabled={!previa.debito || !!ocupado} onClick={() => setConfirmar(true)}>
-            <Save size={16} /> Gravar na planilha
+            <Save size={16} /> Gravar fatura
           </button>
         ) : (
           <button className="botao" disabled={!!ocupado} onClick={() => entrada.current?.click()}><FileUp size={16} /> Enviar PDF</button>
@@ -206,12 +206,12 @@ export function FaturaCartao({ contas, aoGravar }: { contas: string[]; aoGravar:
       )}
 
       {confirmar && previa?.debito && (
-        <Modal titulo="Abrir a fatura na planilha" aoFechar={() => setConfirmar(false)}
+        <Modal titulo="Abrir a fatura nos lançamentos" aoFechar={() => setConfirmar(false)}
                acoes={<><button className="botao" onClick={() => setConfirmar(false)}>Voltar</button>
                  <button className="botao primario" onClick={gravar}><Save size={16} /> Gravar</button></>}>
           <p>O débito de <strong>{dataBR(previa.debito.data)}</strong> (R$ {dinheiro(-previa.debito.valor)}) sai e entram <strong>{previa.itens.length}</strong> compras na mesma data.</p>
           {pendentes > 0 && <p className="alerta">{pendentes} compra(s) sem conta entram como Sem classificação.</p>}
-          <p className="nota">Antes, a versão atual da planilha vai para o BKP. A planilha precisa estar fechada no Excel. Dá para desfazer depois.</p>
+          <p className="nota">Antes de gravar é feito um backup; a alteração fica no histórico (Configurações → Histórico de alterações). Dá para desfazer depois.</p>
         </Modal>
       )}
       {desfazer && (

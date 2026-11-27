@@ -7,6 +7,8 @@ export function Versoes({ aoMudar }: { aoMudar: () => void }) {
   const [dados, setDados] = useState<TVersoes | null>(null);
   const [alvo, setAlvo] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [soLanc, setSoLanc] = useState(false);
+  const [busca, setBusca] = useState("");
   const avisar = useAviso();
   const carregar = () => api.versoes().then(setDados).catch((e) => avisar("erro", e.message));
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,12 +56,21 @@ export function Versoes({ aoMudar }: { aoMudar: () => void }) {
           </table>
         </div>
         <div className="cartao">
-          <h2>Auditoria</h2>
+          <h2>Histórico de alterações</h2>
+          <div className="consulta-linha">
+            <div className="segmentos segmentos-pequenos">
+              <button className={!soLanc ? "ativo" : ""} onClick={() => setSoLanc(false)}>Todas as gravações</button>
+              <button className={soLanc ? "ativo" : ""} onClick={() => setSoLanc(true)}>Correções de lançamentos</button>
+            </div>
+            <input className="campo" value={busca} placeholder="Buscar no histórico" onChange={(e) => setBusca(e.target.value)} />
+          </div>
           <table className="tabela">
             <thead><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr></thead>
             <tbody>
-              {dados.auditoria.map((a, i) => (
-                <tr key={i}><td className="nowrap">{dataBR(a[0])}</td><td className="nowrap">{a[1]}</td><td className="mini">{a[2]}</td></tr>
+              {dados.auditoria.filter((a) => (!soLanc || /lançamento|reclassifica/i.test(String(a[1])))
+                && (!busca || `${a[1]} ${a[2]}`.toLowerCase().includes(busca.toLowerCase()))).map((a, i) => (
+                <tr key={i}><td className="nowrap">{dataBR(a[0])}{String(a[0]).length > 10 ? <small className="mudo"> {String(a[0]).slice(11, 16)}</small> : null}</td>
+                  <td className="nowrap">{a[1]}</td><td className="mini">{a[2]}</td></tr>
               ))}
             </tbody>
           </table>

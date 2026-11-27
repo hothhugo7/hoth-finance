@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from hoth.fluxo import SEM_CATEGORIA, calcular, gerar_planilha, movimentos, por_mes, sugestao_entradas  # noqa: E402
-from hoth.titulos import (ArquivoTitulos, Carteira, cadastro_base, criar_categoria,  # noqa: E402
+from hoth.titulos import (ArquivoTitulos, Carteira, cadastro_loja, criar_categoria,  # noqa: E402
                           definir_categorias)
 
 D = dt.date
@@ -59,7 +59,7 @@ def test_sugestao_de_entradas_pela_receita():
     assert s["por_dia_semana"]["Seg"] == 750.0 and s["por_dia_semana"]["Ter"] == 0.0
 
 
-def test_categorias_e_cadastro_base(tmp_path):
+def test_categorias_e_cadastro_loja(tmp_path):
     c = Carteira()
     assert c.nomes_categorias() == ["MERCADORIA", "DESPESA", "FINANCEIRO"]
     assert criar_categoria(c, "impostos") == "IMPOSTOS"
@@ -76,7 +76,7 @@ def test_categorias_e_cadastro_base(tmp_path):
     con.execute("insert into fornecedores values ('00008', 'BRF', 'MERCADORIA', '')")
     con.commit()
     con.close()
-    assert cadastro_base(banco) == {"00008": "MERCADORIA"} and cadastro_base(tmp_path / "nao.sqlite3") == {}
+    assert cadastro_loja(banco) == {"00008": "MERCADORIA"} and cadastro_loja(tmp_path / "nao.sqlite3") == {}
     arq = ArquivoTitulos(tmp_path / "t.xlsx", tmp_path / "bkp")          # categorias e entradas ficam no arquivo
     c.entradas.append({"id": "E1", "data": D(2026, 10, 27), "descricao": "Vendas", "valor": 10.0, "forma": "Pix"})
     arq.gravar(c, "teste", "teste")

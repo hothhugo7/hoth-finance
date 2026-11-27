@@ -4,8 +4,71 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hoth Finance</title>
+    <!--abertura-estilo-->
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0c0e; }
+      #abertura { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #0b0c0e;
+        font-family: "Segoe UI", system-ui, sans-serif; color: #f4f5f7; transition: opacity .35s ease; }
+      #abertura.saindo { opacity: 0; pointer-events: none; }
+      .ab-cartao { width: min(500px, calc(100vw - 40px)); box-sizing: border-box; padding: 46px 46px 40px; border-radius: 18px;
+        border: 1px solid rgba(255, 255, 255, .09); background: linear-gradient(160deg, #181b20 0%, #111317 100%);
+        box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); animation: ab-entra .5s cubic-bezier(.22, .9, .3, 1) both; }
+      .ab-icone { width: 66px; height: 66px; border-radius: 14px; background: #0d0f12; border: 1px solid rgba(255, 255, 255, .06);
+        display: grid; place-items: center; }
+      .ab-icone svg { width: 46px; height: 37px; }
+      .ab-nome { margin: 30px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -.01em; }
+      .ab-sub { margin-top: 8px; font-size: 11px; letter-spacing: 3.5px; color: #8e959f; }
+      .ab-barra { position: relative; height: 3px; margin: 34px 0 30px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+      .ab-barra i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px;
+        background: linear-gradient(90deg, rgba(95, 191, 138, 0), #5fbf8a 30%, #8fd6ad 70%, rgba(143, 214, 173, 0));
+        animation: ab-anda 1.6s cubic-bezier(.45, .05, .55, .95) infinite; }
+      .ab-msg { min-height: 46px; font-size: 14.5px; line-height: 1.6; color: #d0d4da; transition: opacity .25s ease; }
+      .ab-msg.trocando { opacity: 0; }
+      .ab-lema { margin-top: 26px; font-size: 12.5px; color: #6f7782; }
+      @keyframes ab-anda { from { left: -40%; } to { left: 100%; } }
+      @keyframes ab-entra { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .ab-cartao { animation: none; } .ab-barra i { animation-duration: 3s; } }
+    </style>
+    <!--/abertura-estilo-->
   </head>
   <body>
+    <!--abertura-->
+    <div id="abertura" role="status" aria-live="polite">
+      <div class="ab-cartao">
+        <div class="ab-icone">
+          <svg viewBox="0 0 126 100" aria-hidden="true">
+            <defs><linearGradient id="ab-prata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0f3" /><stop offset=".55" stop-color="#a9afb7" /><stop offset="1" stop-color="#6d737b" /></linearGradient></defs>
+            <path d="M18 8 L36 20 L36 50 L64 32 L64 20 L82 8 L82 92 L64 80 L64 52 L36 70 L36 80 L18 92 Z" fill="url(#ab-prata)" />
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M58 96 L76 76 L88 88 L113 60" stroke="#0d0f12" stroke-width="13" />
+              <path d="M60 94 L76 76 L88 88 L108 65" stroke="#5fbf8a" stroke-width="5" />
+              <path d="M100 59 L114 58 L113 72" stroke="#5fbf8a" stroke-width="5" />
+            </g>
+          </svg>
+        </div>
+        <div class="ab-nome">Hoth Finance</div>
+        <div class="ab-sub">HOTH SOLUTIONS</div>
+        <div class="ab-barra"><i></i></div>
+        <div class="ab-msg" id="ab-msg">Preparando seu ambiente de trabalho…<br />Conectando ao banco de dados.</div>
+        <div class="ab-lema">Finanças com clareza.</div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var msgs = [
+          "Preparando seu ambiente de trabalho…<br />Conectando ao banco de dados.",
+          "Calculando os resultados do período…<br />Conferindo lançamentos e saldos.",
+          "Consolidando a DRE e o fluxo de caixa…<br />Só mais um instante.",
+        ];
+        var i = 0, el = document.getElementById("ab-msg");
+        window.__abertura = setInterval(function () {
+          if (!el) return;
+          el.className = "ab-msg trocando";
+          setTimeout(function () { i = (i + 1) % msgs.length; el.innerHTML = msgs[i]; el.className = "ab-msg"; }, 250);
+        }, 2200);
+      })();
+    </script>
+    <!--/abertura-->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

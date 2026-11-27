@@ -115,9 +115,9 @@ def main():
     cfg = config.carregar()
     padrao = {k: cfg[k] for k in ("pasta_faturas", "senha_fatura") if cfg.get(k)}
     (pacote / "hoth.padrao.json").write_text(json.dumps(padrao, ensure_ascii=False, indent=2), encoding="utf-8")
-    base = RAIZ.parent / "Dados" / "classificacoes.sqlite3"   # categorias aprovadas na versão Base do fluxo
-    if base.exists():
-        shutil.copy2(base, pacote / "cadastro_base.sqlite3")
+    exemplo = RAIZ.parent / "Dados" / "classificacoes.sqlite3"   # categorias aprovadas na versão da loja do fluxo
+    if exemplo.exists():
+        shutil.copy2(exemplo, pacote / "cadastro_loja.sqlite3")
     versao = f"Hoth Finance - versão de {dt.datetime.now():%d/%m/%Y %H:%M}\n"
     if a.marcador:
         versao += f"Marcador: {a.marcador}\n"

@@ -11,8 +11,8 @@ PADRAO = {
     "planilha": str(RAIZ / "Planilha" / "Hoth - Fechamento Financeiro Exemplo 2026.xlsx"),
     "pasta_bkp": str(RAIZ / "BKP"),
     "manter_backups": 60,
-    "pasta_comprovantes": r"\\servidor\financeiro\FECHAMENTO FINANCEIRO\Comprovantes de pagamento Santander",
-    "pasta_faturas": r"\\servidor\financeiro\Faturas",
+    "pasta_comprovantes": r"\\\\servidor\\financeiro\Comprovantes",
+    "pasta_faturas": r"\\\\servidor\\financeiro\faturas",
 }
 
 
@@ -23,3 +23,21 @@ def carregar() -> dict:
         if arquivo.exists():   # HOTH_CONFIG: usado nos testes
             cfg.update(json.loads(arquivo.read_text(encoding="utf-8")))
     return cfg
+
+
+def arquivo_local() -> Path:
+    return Path(os.environ.get("HOTH_CONFIG", RAIZ / "hoth.json"))
+
+
+def salvar(mudancas: dict) -> Path:
+    """Grava `mudancas` no hoth.json deste computador, mantendo o resto do arquivo (troca segura: temporário + replace)."""
+    arq = arquivo_local()
+    atual = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+    atual.update(mudancas)
+    tmp = arq.with_name(arq.name + ".tmp")
+    try:
+        tmp.write_text(json.dumps(atual, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, arq)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return arq

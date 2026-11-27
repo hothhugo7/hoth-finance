@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { semAcento } from "../api";
@@ -6,7 +7,7 @@ import { semAcento } from "../api";
 export function Logo({ compacto = false }: { compacto?: boolean }) {
   return (
     <div className="logo">
-      <svg viewBox="0 0 100 100" className="logo-marca" aria-hidden="true">
+      <svg viewBox="0 0 126 100" className="logo-marca" aria-hidden="true">
         <defs>
           <linearGradient id="prata" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#eef0f3" />
@@ -15,11 +16,18 @@ export function Logo({ compacto = false }: { compacto?: boolean }) {
           </linearGradient>
         </defs>
         <path d="M18 8 L36 20 L36 50 L64 32 L64 20 L82 8 L82 92 L64 80 L64 52 L36 70 L36 80 L18 92 Z" fill="url(#prata)" />
+        {/* a mesma seta de gráfico do ícone do atalho, mais discreta */}
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M58 96 L76 76 L88 88 L113 60" stroke="#0a0b0d" strokeWidth="13" />
+          <path d="M60 94 L76 76 L88 88 L108 65" stroke="#5fbf8a" strokeWidth="5" opacity="0.85" />
+          <path d="M100 59 L114 58 L113 72" stroke="#5fbf8a" strokeWidth="5" opacity="0.85" />
+        </g>
       </svg>
       {!compacto && (
         <div className="logo-texto">
           <span className="logo-nome">HOTH</span>
           <span className="logo-sub">SOLUTIONS</span>
+          <span className="logo-produto">Finance</span>
         </div>
       )}
     </div>
@@ -64,7 +72,8 @@ export function Modal({ titulo, children, aoFechar, acoes }: {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [aoFechar]);
-  return (
+  // sempre por cima da tela inteira (portal no body): dentro de um bloco com recorte/animação ela ficaria presa nele
+  return createPortal(
     <div className="modal-fundo" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="modal-cab">
@@ -74,7 +83,8 @@ export function Modal({ titulo, children, aoFechar, acoes }: {
         <div className="modal-corpo">{children}</div>
         {acoes && <div className="modal-acoes">{acoes}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -120,13 +130,18 @@ export function Carregando({ texto = "Carregando…" }: { texto?: string }) {
   return <div className="carregando"><span className="giro" />{texto}</div>;
 }
 
+/** O valor do card aparece com um esmaecer suave (sem contagem, que cansa a vista); reaparece quando muda. */
+export function NumeroAnimado({ texto }: { texto: string }) {
+  return <span key={texto} className="numero-surge">{texto}</span>;
+}
+
 export function Metrica({ rotulo, valor, detalhe, tom }: {
-  rotulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "alerta" | "ok";
+  rotulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "alerta" | "ok" | "erro";
 }) {
   return (
     <div className={`metrica ${tom ? "metrica-" + tom : ""}`}>
       <span className="metrica-rotulo">{rotulo}</span>
-      <strong className="metrica-valor">{valor}</strong>
+      <strong className="metrica-valor">{typeof valor === "string" ? <NumeroAnimado texto={valor} /> : valor}</strong>
       {detalhe && <span className="metrica-detalhe">{detalhe}</span>}
     </div>
   );

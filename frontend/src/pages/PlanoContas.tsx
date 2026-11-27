@@ -121,7 +121,7 @@ export function PlanoContas({ aoMudar }: { aoMudar: () => void }) {
           </div>
         </div>
       )}
-      {aplicando && <Carregando texto="Refazendo a planilha com o plano novo (backup, geração e recálculo no Excel)…" />}
+      {aplicando && <Carregando texto="Aplicando o plano de contas novo (backup e recálculo)…" />}
 
       <div className="filtros"><input className="campo" placeholder="Filtrar contas" value={filtro} onChange={(e) => setFiltro(e.target.value)} /></div>
 

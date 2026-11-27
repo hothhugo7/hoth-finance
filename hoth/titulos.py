@@ -45,6 +45,8 @@ COLUNAS_TITULO = [
     # Resultado da última conciliação (gravado para o Power BI; o app sempre recalcula)
     ("Situação", "situacao"), ("Prova", "prova"), ("ID lançamento", "id_lancamento"), ("Data pagamento", "data_pagamento"),
     ("Valor pago", "valor_pago"), ("Malote", "malote"),
+    # Baixa informada pelo relatório de contas pagas do RET (não é prova de pagamento)
+    ("Baixa RET", "baixa_ret"), ("Pago RET R$", "pago_ret"),
 ]
 COLUNAS_MALOTE = [("ID", "id"), ("Envio", "envio"), ("Total da fita", "total_fita"), ("Observação", "observacao"),
                   ("Criado em", "criado_em")]
@@ -128,6 +130,46 @@ def ler_ret_abertos(caminho, linhas=None) -> dict:
     if not titulos:
         raise ValueError(f"{Path(caminho).name}: nenhum título em aberto no relatório")
     datas = [t["vencimento"] for t in titulos]
+    return {"titulos": titulos, "de": min(datas), "ate": max(datas)}
+
+
+def eh_ret_pagas(linhas) -> bool:
+    return bool(linhas) and [chave(c) for c in linhas[0][:2]] == ["PAGO", "VENCIMENTO"]
+
+
+def ler_ret_pagas(caminho, linhas=None) -> dict:
+    """Relatório de contas pagas do RET: Pago | Vencimento | Documento | Par | Duplicata | Fornecedor | Compra |
+    Devido R$ | Juros R$ | Desc R$ | Pago R$. O ID é o mesmo do relatório em aberto."""
+    if linhas is None:
+        from .leitores import _linhas_xls
+        linhas = _linhas_xls(caminho)
+    if not eh_ret_pagas(linhas):
+        raise ValueError(f"{Path(caminho).name}: não é o relatório de contas pagas do RET "
+                         "(cabeçalho 'Pago | Vencimento' não encontrado)")
+    cab = [chave(c) for c in linhas[0]]
+    c = {n: cab.index(n) for n in ("PAGO", "VENCIMENTO", "DOCUMENTO", "PAR", "DUPLICATA", "FORNECEDOR", "COMPRA",
+                                   "DEVIDO R$", "PAGO R$")}
+    titulos, ocorrencias = [], Counter()
+    for row in linhas[1:]:
+        baixa, venc, fornecedor = _data_br(row[c["PAGO"]]), _data_br(row[c["VENCIMENTO"]]), limpar(row[c["FORNECEDOR"]])
+        devido, pago = row[c["DEVIDO R$"]], row[c["PAGO R$"]]
+        if not baixa or not venc or not isinstance(devido, (int, float)) or not isinstance(pago, (int, float)) or not fornecedor:
+            continue   # linha de total ou em branco
+        m = re.match(r"^(\d{3,6}) - ", fornecedor)
+        codigo = m.group(1) if m else ""
+        documento, duplicata = _texto_ret(row[c["DOCUMENTO"]]), _texto_ret(row[c["DUPLICATA"]])
+        parcela = int(row[c["PAR"]]) if isinstance(row[c["PAR"]], float) else limpar(row[c["PAR"]])
+        compra = _data_br(row[c["COMPRA"]])
+        k = (codigo, doc_normalizado(documento), str(parcela), chave(duplicata), compra)
+        ocorrencias[k] += 1
+        titulos.append({
+            "id": id_titulo(codigo, documento, parcela, duplicata, compra, ocorrencias[k]), "codigo": codigo,
+            "fornecedor": fornecedor, "documento": documento, "parcela": parcela, "duplicata": duplicata,
+            "compra": compra, "vencimento": venc, "valor": round(float(devido), 2), "banco_ret": "", "cobranca": "",
+            "baixa_ret": baixa, "pago_ret": round(float(pago), 2)})
+    if not titulos:
+        raise ValueError(f"{Path(caminho).name}: nenhum pagamento no relatório")
+    datas = [t["baixa_ret"] for t in titulos]
     return {"titulos": titulos, "de": min(datas), "ate": max(datas)}
 
 
@@ -327,11 +369,44 @@ def aplicar_importacao(carteira: Carteira, lido: dict, classificar=None, hoje: d
             a["historico"] = "; ".join(x for x in [a.get("historico"), f"{hoje:%d/%m/%Y}: " + ", ".join(mudancas)] if x)
         a.update({k: t[k] for k in ("fornecedor", "vencimento", "valor", "banco_ret", "cobranca")})
         a["no_ret"], a["ultima_vez_ret"] = "Sim", hoje
+        a["baixa_ret"], a["pago_ret"] = "", ""   # voltou a constar em aberto: a baixa foi desfeita no RET
         if not a.get("conta") and classificar:
             a["conta"] = classificar(t)
     for a in cmp["sairam"]:
         a["no_ret"] = "Não"
         a["historico"] = "; ".join(x for x in [a.get("historico"), f"{hoje:%d/%m/%Y}: saiu do RET em aberto"] if x)
+    return cmp
+
+
+def comparar_importacao_pagas(carteira: Carteira, lido: dict) -> dict:
+    """Prévia do relatório de contas pagas: boletos que o app não conhecia, conhecidos e baixas já registradas."""
+    atuais = carteira.por_id()
+    novos = [t for t in lido["titulos"] if t["id"] not in atuais]
+    registrados = [t for t in lido["titulos"] if atuais.get(t["id"], {}).get("baixa_ret") == t["baixa_ret"]]
+    return {"novos": novos, "conhecidos": len(lido["titulos"]) - len(novos) - len(registrados),
+            "ja_registrados": len(registrados), "de": lido["de"], "ate": lido["ate"], "lidos": len(lido["titulos"]),
+            "total": round(sum(t["pago_ret"] for t in lido["titulos"]), 2)}
+
+
+def aplicar_importacao_pagas(carteira: Carteira, lido: dict, classificar=None, hoje: dt.date | None = None) -> dict:
+    """Guarda as baixas do RET: cria os boletos desconhecidos e marca os conhecidos. A situação continua vindo da
+    conciliação: sem extrato, comprovante ou lotérica o boleto fica como "baixado no RET sem prova"."""
+    hoje = hoje or dt.date.today()
+    cmp = comparar_importacao_pagas(carteira, lido)
+    atuais = carteira.por_id()
+    for t in lido["titulos"]:
+        nota = f"{hoje:%d/%m/%Y}: baixa no RET em {t['baixa_ret']:%d/%m/%Y}"
+        a = atuais.get(t["id"])
+        if a is None:
+            carteira.titulos.append({**t, "conta": classificar(t) if classificar else "", "no_ret": "Não",
+                                     "primeira_importacao": hoje, "ultima_vez_ret": hoje, "marca": "",
+                                     "lancamento_confirmado": "", "observacao": "", "historico": nota})
+            continue
+        if a.get("baixa_ret") != t["baixa_ret"]:
+            a["historico"] = "; ".join(x for x in [a.get("historico"), nota] if x)
+        a["baixa_ret"], a["pago_ret"], a["no_ret"] = t["baixa_ret"], t["pago_ret"], "Não"
+        if not a.get("conta") and classificar:
+            a["conta"] = classificar(t)
     return cmp
 
 
@@ -348,6 +423,40 @@ def novo_id_malote(carteira: Carteira, envio: dt.date) -> str:
 def titulos_em_malote(carteira: Carteira) -> dict:
     """{id do título: id do malote}."""
     return {v["titulo"]: v["malote"] for v in carteira.malote_valores if v.get("titulo")}
+
+
+def sugestoes_malote(carteira: Carteira, dias=(-3, 15), limite: int = 5) -> dict:
+    """Para cada linha de malote sem título: boletos baixados no RET com o mesmo valor perto do envio, ainda em
+    nenhum malote. {(malote, ordem): [títulos]}, do mais próximo do envio para o mais distante."""
+    envio = {m["id"]: m["envio"] for m in carteira.malotes}
+    em_malote = titulos_em_malote(carteira)
+    baixados = [t for t in carteira.titulos if isinstance(t.get("baixa_ret"), dt.date) and t["id"] not in em_malote]
+    saida = {}
+    for v in carteira.malote_valores:
+        data = envio.get(v["malote"])
+        if v.get("titulo") or not isinstance(data, dt.date):
+            continue
+        cands = [t for t in baixados if abs(float(t.get("pago_ret") or t["valor"] or 0) - float(v["valor"])) < 0.005
+                 and dias[0] <= (t["baixa_ret"] - data).days <= dias[1]]
+        cands.sort(key=lambda t: abs((t["baixa_ret"] - data).days))
+        if cands:
+            saida[(v["malote"], v["ordem"])] = cands[:limite]
+    return saida
+
+
+def ligar_linha_malote(carteira: Carteira, mid: str, ordem: int, titulo: str) -> dict:
+    """Liga uma linha "sem título" do malote a um boleto (escolha confirmada pelo usuário). Devolve o boleto."""
+    linha = next((v for v in carteira.malote_valores if v["malote"] == mid and v["ordem"] == ordem), None)
+    if linha is None:
+        raise ValueError("Linha do malote não encontrada. Atualize a tela.")
+    if linha.get("titulo"):
+        raise ValueError("Esta linha do malote já está ligada a um boleto.")
+    t = carteira.por_id().get(titulo)
+    if t is None:
+        raise ValueError("Boleto não encontrado. Atualize a tela.")
+    conferir_titulos_do_malote(carteira, [titulo])
+    linha["titulo"] = titulo
+    return t
 
 
 def conferir_titulos_do_malote(carteira: Carteira, titulos: list[str], ignorar: str = ""):
@@ -394,13 +503,14 @@ def editar_malote(carteira: Carteira, mid: str, envio: dt.date, total_fita, obse
 
 
 # ------------------------------------------------------------------------------------------ categorias
-def cadastro_base(caminho) -> dict:
-    """Categorias já aprovadas na versão Base do fluxo ({código: categoria}); vazio se não houver o arquivo."""
+def cadastro_loja(caminho) -> dict:
+    """Categorias já aprovadas na versão da loja do fluxo ({código: categoria}); vazio se não houver o arquivo."""
     import sqlite3
     caminho = Path(caminho)
     if not caminho.exists():
         return {}
-    con = sqlite3.connect(f"file:{caminho.as_posix()}?mode=ro", uri=True)
+    from .banco.esquema import _uri   # endereço de rede (app rodando da pasta do servidor) também abre
+    con = sqlite3.connect(f"{_uri(caminho)}?mode=ro", uri=True)
     try:
         return {str(c): str(cat).upper() for c, cat in con.execute("select codigo, categoria from fornecedores") if cat}
     except sqlite3.Error:

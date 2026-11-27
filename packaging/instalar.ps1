@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $origem = Split-Path -Parent $MyInvocation.MyCommand.Path
 $destino = Join-Path $env:LOCALAPPDATA 'Programs\Hoth Finance'
-$redePadrao = '\\servidor\financeiro\FECHAMENTO FINANCEIRO\2026\Hoth\Hoth - Fechamento Financeiro Exemplo 2026.xlsx'
+$redePadrao = '\\\\servidor\\financeiro\2026\Hoth\Hoth - Fechamento Financeiro Exemplo 2026.xlsx'
 
 function Titulo($t) { Write-Host ''; Write-Host "== $t" -ForegroundColor Cyan }
 
@@ -82,7 +82,7 @@ if ($tinhaConfig) {
     }
     $cfg = [ordered]@{
         planilha = $planilha; pasta_bkp = $bkp; manter_backups = 60
-        pasta_comprovantes = '\\servidor\financeiro\FECHAMENTO FINANCEIRO\Comprovantes de pagamento Santander'
+        pasta_comprovantes = '\\\\servidor\\financeiro\Comprovantes'
     }
     [IO.File]::WriteAllText($configAntiga, ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     Write-Host "[ok] Planilha: $planilha" -ForegroundColor Green

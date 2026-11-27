@@ -1,6 +1,6 @@
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Save, Trash2 } from "lucide-react";
-import { api, CandidatoMalote, dataBR, dinheiro, Malote as MaloteT, valorBR } from "../api";
+import { api, CandidatoMalote, dataBR, dinheiro, Malote as MaloteT, SugestaoMalote, valorBR } from "../api";
 import { Carregando, DataInput, Metrica, Modal, useAviso } from "../components/ui";
 
 type Linha = { valor: number; titulo: CandidatoMalote | null; opcoes: CandidatoMalote[]; observacao: string; voltou?: boolean };
@@ -42,6 +42,7 @@ export function Malote() {
   const [revisando, setRevisando] = useState(false);
   const [excluindo, setExcluindo] = useState<MaloteT | null>(null);
   const [conferido, setConferido] = useState(false);
+  const [ligando, setLigando] = useState<{ malote: string; envio: string; ordem: number; valor: number; sugestao: SugestaoMalote } | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const avisar = useAviso();
 
@@ -127,6 +128,21 @@ export function Malote() {
         linhas.map((l) => ({ valor: l.valor, titulo: l.titulo?.id ?? "", observacao: l.observacao })));
       avisar("ok", r.detalhe);
       limpar(); setAberto(null);
+      await carregar();
+    } catch (e) {
+      avisar("erro", (e as Error).message);
+    } finally {
+      setOcupado("");
+    }
+  };
+
+  const confirmarLigacao = async () => {
+    if (!ligando) return;
+    const alvo = ligando;
+    setLigando(null);
+    setOcupado("Ligando o boleto ao malote…");
+    try {
+      avisar("ok", (await api.cpLigarMalote(alvo.malote, alvo.ordem, alvo.sugestao.id)).detalhe);
       await carregar();
     } catch (e) {
       avisar("erro", (e as Error).message);
@@ -256,10 +272,15 @@ export function Malote() {
           <button className="malote-cab" onClick={() => setAberto(aberto === m.id ? null : m.id)}>
             <strong>{dataBR(m.envio)}</strong>
             <span>{m.quantidade} boletos · R$ {dinheiro(m.soma)}</span>
+            <span className="malote-progresso" title={`${m.quantidade - m.pendentes} de ${m.quantidade} voltaram`}>
+              <span className="fio"><i style={{ width: `${((m.quantidade - m.pendentes) / m.quantidade) * 100}%` }} /></span>
+              <small>{m.quantidade - m.pendentes} de {m.quantidade} voltaram</small>
+            </span>
             {m.pendentes
               ? <span className="etiqueta etiqueta-pend">{m.pendentes} sem retorno · R$ {dinheiro(m.valor_pendente)} · {m.dias} dias</span>
               : <span className="etiqueta etiqueta-ok">tudo voltou</span>}
             {m.total_fita != null && Math.abs(m.total_fita - m.soma) > 0.005 && <span className="mini alerta">fita: R$ {dinheiro(m.total_fita)}</span>}
+            {m.para_ligar > 0 && <span className="etiqueta etiqueta-media">{m.para_ligar} para ligar</span>}
           </button>
           <button className="botao" disabled={!!ocupado || editando?.id === m.id} onClick={() => editar(m)}><Pencil size={14} /> Editar</button>
           <button className="icone" aria-label="Excluir malote" title="Excluir malote" disabled={!!ocupado}
@@ -272,7 +293,13 @@ export function Malote() {
                   <tr key={i} className={v.voltou ? "" : "linha-pendente"}>
                     <td className="num nowrap">{dinheiro(v.valor)}</td>
                     <td>{v.fornecedor || <span className="mini alerta">sem título{v.observacao ? ` · ${v.observacao}` : ""}</span>}
-                      {v.vencimento && <span className="mini"> · venc. {dataBR(v.vencimento)}</span>}</td>
+                      {v.vencimento && <span className="mini"> · venc. {dataBR(v.vencimento)}</span>}
+                      {v.sugestoes.map((s) => (
+                        <button key={s.id} className="chip" disabled={!!ocupado}
+                                onClick={() => { setConferido(false); setLigando({ malote: m.id, envio: m.envio, ordem: v.ordem, valor: v.valor, sugestao: s }); }}>
+                          É este? {s.fornecedor} · doc. {s.documento} · baixado {dataBR(s.baixa_ret)}
+                        </button>
+                      ))}</td>
                     <td className="mini">{v.voltou ? `voltou · pago ${dataBR(v.data_pagamento)}` : v.situacao_texto || "sem retorno"}</td>
                   </tr>
                 ))}
@@ -290,6 +317,18 @@ export function Malote() {
             : <p>Nada mudou neste malote.</p>}
           <p className="nota">Depois da alteração: {linhas.length} boletos · R$ {dinheiro(soma)}. A versão atual vai para o BKP antes de gravar.</p>
           {mudancas.length > 0 && <label className="confirma-malote"><input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} /> Conferi as alterações e estão certas</label>}
+        </Modal>
+      )}
+
+      {ligando && (
+        <Modal titulo="Ligar o valor da fita a este boleto?" aoFechar={() => setLigando(null)}
+               acoes={<><button className="botao" onClick={() => setLigando(null)}>Voltar</button>
+                 <button className="botao primario" disabled={!conferido} onClick={confirmarLigacao}>Confirmar ligação</button></>}>
+          <p>R$ {dinheiro(ligando.valor)} do malote de {dataBR(ligando.envio)}</p>
+          <p><strong>{ligando.sugestao.fornecedor}</strong><br />
+            Doc. {ligando.sugestao.documento} · venc. {dataBR(ligando.sugestao.vencimento)} · baixado no RET em {dataBR(ligando.sugestao.baixa_ret)}</p>
+          <p className="nota">A sugestão vem só do valor e da data: confira se é este boleto. A versão atual vai para o backup antes de gravar.</p>
+          <label className="confirma-malote"><input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} /> Conferi e é este boleto</label>
         </Modal>
       )}
 

@@ -1,6 +1,6 @@
 """Fatura do cartão de crédito (Santander Empresas Mastercard, PDF com senha).
 
-O extrato traz uma linha só (`DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 0000`); a fatura traz as compras. Abrir a
+O extrato traz uma linha só (`DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 9999`); a fatura traz as compras. Abrir a
 fatura = trocar essa linha pelas compras, cada uma com a sua conta, na data do débito (decisão de 27/10/2026).
 
 A descrição de cada compra segue o que já estava na Hoth (faturas abertas à mão): nome do estabelecimento sem a
@@ -17,7 +17,7 @@ from pypdf import PdfReader
 from .texto import chave, id_lancamento, limpar
 
 V = r"-?\d{1,3}(?:\.\d{3})*,\d{2}"
-DEBITO = re.compile(r"FAT\.?\s*CARTAO", re.I)   # "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 0000"
+DEBITO = re.compile(r"FAT\.?\s*CARTAO", re.I)   # "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 9999"
 JANELA_DEBITO = (0, 10)                          # dias depois do vencimento em que o débito aparece no extrato
 # Cidades que a fatura cola depois do nome do estabelecimento (sem acento, maiúsculas).
 CIDADES = ["SAO PAULO", "RIO DE JANEIRO", "RIO DE JANEIR", "RIO DE JANEI", "SAN FRANCISCO", "RIBEIRO PRETO",

@@ -181,6 +181,8 @@ def conciliar(titulos: list[dict], lancamentos: list[dict], favorecidos: dict | 
         if not r["situacao"]:
             if t.get("no_ret") == "Não":
                 r["situacao"] = "baixado_sem_prova"
+                if not r["prova"] and isinstance(t.get("baixa_ret"), dt.date):
+                    r["prova"] = f"Baixado no RET em {t['baixa_ret']:%d/%m/%Y}; falta extrato, comprovante ou lotérica"
             else:
                 r["situacao"] = "vencido" if t["vencimento"] < hoje else "a_vencer"
     for t in pendentes:  # o malote fica como informação mesmo depois de pago

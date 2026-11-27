@@ -24,3 +24,9 @@ frontend/dist/
 hoth/web/static/
 .claude/
 Demo/BKP/
+
+# banco de demonstração (gerado por scripts/gerar_demo_banco.py)
+Demo/*.db
+Demo/hoth_demo_banco.json
+Demo/Fechamentos/
+*.db.trava

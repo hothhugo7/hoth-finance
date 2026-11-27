@@ -14,7 +14,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 V = r"(\d{1,3}(?:\.\d{3})*,\d{2})"
-EMPRESA = r"SUPERMERCADO[ .]*EXEMPLO"
+EMPRESA = r"(?:J ?\.? ?F|JF)[ .&]*EXEMPLO"
 TARIFA_BOLETO = 1.65
 JANELA_DIAS = (-1, 4)  # débito no extrato entre 1 dia antes e 4 dias depois da data do comprovante
 
@@ -107,7 +107,9 @@ def ler_pasta(pasta, ja_lidos: dict | None = None) -> tuple[list[Comprovante], l
 
 
 def eh_titulo(descricao: str) -> bool:
-    return "PAGAMENTO DE TITULO" in _ascii(descricao).upper()
+    """Boleto pago pelo Santander sem o nome do fornecedor: só o comprovante diz quem recebeu."""
+    texto = _ascii(descricao).upper()
+    return "PAGAMENTO DE TITULO" in texto or "PGTO FORNEC TIT" in texto
 
 
 def casar(lancamentos: list[dict], comprovantes: list[Comprovante]) -> dict:

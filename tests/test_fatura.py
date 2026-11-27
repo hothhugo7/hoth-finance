@@ -17,7 +17,7 @@ D = dt.date
 TEXTO = "\n".join([
     "FATURA MENSAL", "EMPRESAS MASTERCARD",
     "VALORES EM REAIS Data de Vencimento: 10/10/2026 Data do Fechamento da Fatura: 03/10/2026",
-    "SUPERMERCADO EXEMPLO LTDA", "5500 XXXX XXXX 0000",
+    "SUPERMERCADO EXEMPLO LTDA", "5526 XXXX XXXX 9999",
     "Fatura Anterior", "24.640,75 -", "Pagamentos/Créditos", "24.640,77 =", "Saldo", "-0,02 +",
     "Despesas/Débitos", "1.000,78 =", "Total", "1.000,76",
     "Demonstrativo de Transações",
@@ -44,7 +44,7 @@ def test_descricao_sem_cidade_e_com_parcela():
 
 def test_le_fatura_soma_igual_ao_debito():
     f = ler_fatura("fatura.pdf", texto=TEXTO)
-    assert (f["vencimento"], f["total"], f["compras"], f["cartao"]) == (D(2026, 10, 10), 1000.76, 1000.78, "final 0000")
+    assert (f["vencimento"], f["total"], f["compras"], f["cartao"]) == (D(2026, 10, 10), 1000.76, 1000.78, "final 9999")
     descr = [x["descricao"] for x in f["itens"]]
     assert descr == ["PRONTO *M G S DISTRIBU PARC 03/05", "ASSAI ATACADISTA LJ246", "EC *SHELLBOX",
                      "OPENAI *CHATGPT SUBSCR", "IOF DESPESA NO EXTERIOR", "SALDO DA FATURA ANTERIOR"]
@@ -68,8 +68,8 @@ def _lanc(id_, data, desc, valor, conta="", banco="Santander"):
 
 def test_achar_debito_e_aberta_a_mao():
     f = ler_fatura("f.pdf", texto=TEXTO)
-    lancs = [_lanc("D1", D(2026, 10, 13), "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 0000", -1000.76),
-             _lanc("D2", D(2026, 10, 30), "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 0000", -1000.76)]   # fora da janela
+    lancs = [_lanc("D1", D(2026, 10, 13), "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 9999", -1000.76),
+             _lanc("D2", D(2026, 10, 30), "DEBITO AUT. FAT.CARTAO MASTER CARD FINAL 9999", -1000.76)]   # fora da janela
     assert [l["id"] for l in achar_debito(f, lancs)] == ["D1"]
     assert achar_debito(f, lancs, {"D1"}) == []                        # já aberta: não oferece de novo
     mao = [_lanc("A", D(2026, 10, 10), "ASSAI", -1000.0), _lanc("B", D(2026, 10, 10), "LISTENX", -0.76),

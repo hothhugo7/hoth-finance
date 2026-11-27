@@ -9,7 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hoth.conciliacao import conciliar  # noqa: E402
 from hoth.consulta import candidatos_malote  # noqa: E402
 from hoth.titulos import (ArquivoTitulos, Carteira, aplicar_importacao, comparar_importacao,  # noqa: E402
-                          conferir_titulos_do_malote, editar_malote, excluir_malote, ler_ret_abertos, novo_id_malote)
+                          aplicar_importacao_pagas, comparar_importacao_pagas, conferir_titulos_do_malote, editar_malote,
+                          excluir_malote, ler_ret_abertos, ler_ret_pagas, ligar_linha_malote, novo_id_malote,
+                          sugestoes_malote)
+from hoth.fluxo import movimentos  # noqa: E402
 
 CAB = ["Vencto", "Atraso", "Documento", "Par", "Duplicata", "Fornecedor", "Compra", "Loja", "A Pagar R$", "Cobrança",
        "Banco", "Cheque"]
@@ -65,7 +68,7 @@ def _carteira(*linhas, hoje=D(2026, 10, 14)):
 
 
 def test_conciliacao_regras():
-    c = _carteira(linha("10/10/2026", "111", "00025 - DISTRIBUIDORA", 573.32),        # lotérica com documento
+    c = _carteira(linha("10/10/2026", "111", "00025 - ACUCAREIRA", 573.32),        # lotérica com documento
                   linha("10/10/2026", "222", "00089 - HOLAMBRA", 162.16),           # lotérica pelo valor
                   linha("10/10/2026", "333", "00008 - BRF S.A", 2453.27),           # comprovante (nome curto)
                   linha("10/10/2026", "444", "00500 - FULANO", 777.77),             # só valor -> provável
@@ -74,7 +77,7 @@ def test_conciliacao_regras():
                   linha("10/10/2026", "777", "00800 - CARTAO", 564.47),             # aguardando fatura
                   linha("30/12/2026", "888", "00900 - FUTURO", 10.0))               # a vencer
     c.titulos[6]["marca"] = "aguardando_fatura"
-    lancs = [lanc("L1", "Caixa Loja", D(2026, 10, 12), "00025 - DISTRIBUIDORA ALFA", -580.0, "000111"),
+    lancs = [lanc("L1", "Caixa Loja", D(2026, 10, 12), "00025 - ACUCAREIRA BOA VISTA", -580.0, "000111"),
              lanc("L2", "Caixa Loja", D(2026, 10, 9), "00089 - COOPERATIVA HOLAMBRA", -162.16),
              lanc("L3", "Santander", D(2026, 10, 13), "PAGAMENTO DE TITULO", -2453.27),
              lanc("L4", "Cora", D(2026, 10, 11), "Pix enviado fulano", -777.77),
@@ -189,3 +192,59 @@ def test_excluir_malote_libera_titulos_e_nao_repete_id():
     assert novo_id_malote(c, D(2026, 11, 2)) == "M20261102-1"
     c.malotes.append({"id": "M20261102-1", "envio": D(2026, 11, 2)})
     assert novo_id_malote(c, D(2026, 11, 2)) == "M20261102-3"
+
+
+CAB_PAGAS = ["Pago", "Vencimento", "Documento", "Par", "Duplicata", "Fornecedor", "Compra", "Devido R$", "Juros R$", "Desc R$", "Pago R$"]
+
+
+def pagas(*linhas):
+    return ler_ret_pagas("pagas.xls", [CAB_PAGAS, *linhas, [""] * 11])
+
+
+def paga(baixa, venc, doc, fornecedor, devido, pago=None, par=1.0, dup=1.0, compra="01/10/2026"):
+    return [baixa, venc, doc, par, dup, fornecedor, compra, devido, 0.0, 0.0, devido if pago is None else pago]
+
+
+def test_contas_pagas_tem_o_mesmo_id_e_recusa_outro_relatorio():
+    aberto = ret(linha("20/10/2026", 62052.0, "00487 - IRMAOS DEQUERO ", 461.0))["titulos"][0]
+    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - IRMAOS DEQUERO ", 461.0, 470.5))
+    t = lido["titulos"][0]
+    assert t["id"] == aberto["id"] and t["baixa_ret"] == D(2026, 10, 21) and t["valor"] == 461.0 and t["pago_ret"] == 470.5
+    with pytest.raises(ValueError, match="contas pagas"):
+        ler_ret_pagas("x.xls", [CAB, linha("20/10/2026", 1.0, "00487 - X", 1.0)])
+
+
+def test_importar_pagas_cria_desconhecido_sem_contar_como_pago():
+    c = Carteira()
+    aplicar_importacao(c, ret(linha("20/10/2026", 62052.0, "00487 - DEQUERO", 461.0)))
+    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - DEQUERO", 461.0),
+                 paga("22/10/2026", "22/10/2026", 777.0, "00111 - NUNCA VISTO", 90.0))
+    assert len(comparar_importacao_pagas(c, lido)["novos"]) == 1
+    aplicar_importacao_pagas(c, lido, hoje=D(2026, 11, 9))
+    assert len(c.titulos) == 2 and all(t["no_ret"] == "Não" for t in c.titulos)
+    r = conciliar(c.titulos, [], carteira_malotes=c, hoje=D(2026, 11, 9))
+    assert {x["situacao"] for x in r.values()} == {"baixado_sem_prova"} and "22/10/2026" in r[c.titulos[1]["id"]]["prova"]
+    # o fluxo usa o dia da baixa; reimportar não duplica
+    novo = c.titulos[1]
+    assert movimentos([novo], r, {}, {}, D(2026, 11, 9))[0]["data"] == D(2026, 10, 22)
+    assert comparar_importacao_pagas(c, lido)["ja_registrados"] == 2
+    aplicar_importacao_pagas(c, lido, hoje=D(2026, 11, 9))
+    assert len(c.titulos) == 2
+    # a prova da lotérica continua valendo por cima da baixa
+    r = conciliar(c.titulos, [lanc("L", "Caixa Loja", D(2026, 10, 22), "00111 - NUNCA VISTO", -90.0, "777")], carteira_malotes=c, hoje=D(2026, 11, 9))
+    assert r[novo["id"]]["situacao"] == "pago_conferido"
+
+
+def test_linha_sem_titulo_recebe_sugestao_e_liga_com_confirmacao():
+    c = Carteira()
+    aplicar_importacao_pagas(c, pagas(paga("26/10/2026", "26/10/2026", 1.0, "00025 - ALFA", 741.87),
+                                      paga("30/12/2026", "26/10/2026", 2.0, "00026 - LONGE", 741.87)), hoje=D(2026, 11, 9))
+    c.malotes.append({"id": "M1", "envio": D(2026, 10, 26)})
+    c.malote_valores.append({"malote": "M1", "ordem": 1, "valor": 741.87, "titulo": "", "observacao": ""})
+    s = sugestoes_malote(c)
+    assert [t["fornecedor"] for t in s[("M1", 1)]] == ["00025 - ALFA"]    # fora da janela de datas não sugere
+    t = s[("M1", 1)][0]
+    ligar_linha_malote(c, "M1", 1, t["id"])
+    assert c.malote_valores[0]["titulo"] == t["id"] and sugestoes_malote(c) == {}
+    with pytest.raises(ValueError, match="já está ligada"):
+        ligar_linha_malote(c, "M1", 1, t["id"])

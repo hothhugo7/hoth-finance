@@ -3,7 +3,7 @@ import { Plus, Save, Search } from "lucide-react";
 import { api, dinheiro, ListaCategorias, semAcento } from "../api";
 import { Carregando, Metrica, useAviso } from "../components/ui";
 
-type Filtro = "pendentes" | "base" | "todos";
+type Filtro = "pendentes" | "exemplo" | "todos";
 
 export function Categorias() {
   const [dados, setDados] = useState<ListaCategorias | null>(null);
@@ -29,7 +29,7 @@ export function Categorias() {
   const lista = useMemo(() => {
     const termos = semAcento(busca).split(/\s+/).filter(Boolean);
     return (dados?.fornecedores ?? []).filter((f) =>
-      (filtro === "todos" || (filtro === "pendentes" ? !f.categoria : f.origem === "base"))
+      (filtro === "todos" || (filtro === "pendentes" ? !f.categoria : f.origem === "exemplo"))
       && termos.every((t) => semAcento(`${f.codigo} ${f.fornecedor}`).includes(t)));
   }, [dados, filtro, busca]);
 
@@ -50,7 +50,7 @@ export function Categorias() {
 
   const nomes = Object.fromEntries((dados?.fornecedores ?? []).map((f) => [f.codigo, f.fornecedor]));
   const pendentesDeGravar = Object.entries(mudancas).map(([codigo, categoria]) => ({ codigo, fornecedor: nomes[codigo], categoria }));
-  const base = (dados?.fornecedores ?? []).filter((f) => f.origem === "base");
+  const exemplo = (dados?.fornecedores ?? []).filter((f) => f.origem === "exemplo");
   const comSugestao = (dados?.fornecedores ?? []).filter((f) => !f.categoria && f.sugestao && !mudancas[f.codigo]);
 
   return (
@@ -74,8 +74,8 @@ export function Categorias() {
             <button className={`metrica-botao ${filtro === "pendentes" ? "ativa" : ""}`} onClick={() => setFiltro("pendentes")}>
               <Metrica rotulo="Sem categoria" valor={dados.pendentes} tom={dados.pendentes ? "alerta" : "ok"} detalhe="fornecedores a classificar" />
             </button>
-            <button className={`metrica-botao ${filtro === "base" ? "ativa" : ""}`} onClick={() => setFiltro("base")}>
-              <Metrica rotulo="Da versão Base" valor={dados.da_versao_base} detalhe="já valem; confirme para guardar aqui" />
+            <button className={`metrica-botao ${filtro === "exemplo" ? "ativa" : ""}`} onClick={() => setFiltro("exemplo")}>
+              <Metrica rotulo="Da versão da loja" valor={dados.da_versao_loja} detalhe="já valem; confirme para guardar aqui" />
             </button>
             <button className={`metrica-botao ${filtro === "todos" ? "ativa" : ""}`} onClick={() => setFiltro("todos")}>
               <Metrica rotulo="Todos os fornecedores" valor={dados.fornecedores.length} />
@@ -91,10 +91,10 @@ export function Categorias() {
                 Aplicar as {comSugestao.length} sugestões (pela conta do plano)
               </button>
             )}
-            {filtro === "base" && base.length > 0 && (
+            {filtro === "exemplo" && exemplo.length > 0 && (
               <button className="botao" disabled={!!ocupado}
-                      onClick={() => gravar(base.map((f) => ({ codigo: f.codigo, fornecedor: f.fornecedor, categoria: f.categoria })))}>
-                Confirmar as {base.length} da versão Base
+                      onClick={() => gravar(exemplo.map((f) => ({ codigo: f.codigo, fornecedor: f.fornecedor, categoria: f.categoria })))}>
+                Confirmar as {exemplo.length} da versão da loja
               </button>
             )}
             <label className="nota">Nova categoria
@@ -111,7 +111,7 @@ export function Categorias() {
                   const atual = mudancas[f.codigo] ?? f.categoria;
                   return (
                     <tr key={f.codigo} className={atual ? "" : "linha-pendente"}>
-                      <td>{f.fornecedor}{f.origem === "base" && !mudancas[f.codigo] && <span className="mini"> · da versão Base</span>}
+                      <td>{f.fornecedor}{f.origem === "exemplo" && !mudancas[f.codigo] && <span className="mini"> · da versão da loja</span>}
                         {!f.categoria && f.sugestao && <div className="mini">Sugestão: {f.sugestao.charAt(0) + f.sugestao.slice(1).toLowerCase()} (conta {f.conta})</div>}</td>
                       <td className="num">{f.titulos}</td>
                       <td className="num nowrap">{f.em_aberto ? dinheiro(f.em_aberto) : "—"}</td>

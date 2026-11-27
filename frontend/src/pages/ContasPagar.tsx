@@ -5,13 +5,13 @@ import { Carregando, DataInput, Metrica, Modal, useAviso } from "../components/u
 
 // Ordem dos filtros: o que pede ação primeiro.
 const FILTROS: { id: string; rotulo: string; tom?: "alerta" | "ok" }[] = [
-  { id: "vencido", rotulo: "Vencidos em aberto", tom: "alerta" },
-  { id: "baixado_sem_prova", rotulo: "Baixados sem prova", tom: "alerta" },
-  { id: "pago_provavel", rotulo: "Pagos prováveis" },
-  { id: "pago_diferenca", rotulo: "Pagos com diferença" },
+  { id: "vencido", rotulo: "Vencidos", tom: "alerta" },
+  { id: "baixado_sem_prova", rotulo: "Sem prova", tom: "alerta" },
+  { id: "pago_provavel", rotulo: "Prováveis" },
+  { id: "pago_diferenca", rotulo: "Com diferença" },
   { id: "no_malote", rotulo: "No malote" },
   { id: "a_vencer", rotulo: "A vencer" },
-  { id: "aguardando_fatura", rotulo: "Aguardando fatura" },
+  { id: "aguardando_fatura", rotulo: "Na fatura" },
   { id: "pago_conferido,pago_fora", rotulo: "Pagos", tom: "ok" },
   { id: "cancelado", rotulo: "Cancelados" },
 ];
@@ -100,7 +100,7 @@ export function ContasPagar() {
           </p>
         </div>
         <button className="botao primario" disabled={!!ocupado} onClick={() => entrada.current?.click()}>
-          <FileUp size={16} /> Importar RET (contas em aberto)
+          <FileUp size={16} /> Importar RET (em aberto ou pagas)
         </button>
         <input ref={entrada} type="file" accept=".xls" hidden
                onChange={(e) => { const f = e.target.files?.[0]; if (f) enviar(f); e.target.value = ""; }} />
@@ -111,7 +111,7 @@ export function ContasPagar() {
       {dados && !dados.existe && !ocupado && (
         <div className="cartao">
           <p>Nenhum título ainda. No RET, exporte <strong>Contas a Pagar</strong> em aberto (.xls) e clique em
-            <strong> Importar RET</strong>. Os títulos ficam em <code>{dados.arquivo}</code>.</p>
+            <strong> Importar RET</strong> (o relatório de contas pagas também é aceito). Os títulos ficam em <code>{dados.arquivo}</code>.</p>
         </div>
       )}
 
@@ -169,15 +169,29 @@ export function ContasPagar() {
       )}
 
       {previa && (
-        <Modal titulo="Importar contas em aberto do RET" aoFechar={() => setPrevia(null)}
+        <Modal titulo={previa.tipo === "pagas" ? "Importar contas pagas do RET" : "Importar contas em aberto do RET"} aoFechar={() => setPrevia(null)}
                acoes={<><button className="botao" onClick={() => setPrevia(null)}>Voltar</button>
                  <button className="botao primario" onClick={importar}><Save size={16} /> Gravar</button></>}>
-          <p><strong>{previa.lidos}</strong> títulos em aberto, R$ {dinheiro(previa.total)}, vencimentos de {dataBR(previa.de)} a {dataBR(previa.ate)}.</p>
-          <ul className="lista-previa">
-            <li><strong>{previa.novos}</strong> novos (R$ {dinheiro(previa.valor_novos)})</li>
-            <li><strong>{previa.mudaram.length}</strong> com valor ou vencimento alterado</li>
-            <li><strong>{previa.sairam.length}</strong> saíram do RET (baixados) — o app procura o pagamento de cada um</li>
-          </ul>
+          {previa.tipo === "pagas" ? (
+            <>
+              <p><strong>{previa.lidos}</strong> contas pagas, R$ {dinheiro(previa.total)}, baixas de {dataBR(previa.de)} a {dataBR(previa.ate)}.</p>
+              <ul className="lista-previa">
+                <li><strong>{previa.novos}</strong> boletos que o app não conhecia (R$ {dinheiro(previa.valor_novos)})</li>
+                <li><strong>{previa.conhecidos}</strong> já conhecidos: recebem a data da baixa</li>
+                <li><strong>{previa.ja_registrados}</strong> com a baixa já registrada</li>
+              </ul>
+              <p className="nota">A baixa do RET não é prova de pagamento: sem extrato, comprovante ou lotérica o boleto fica como "Baixado no RET sem prova". Esses boletos passam a contar no Fluxo de Caixa, na data da baixa.</p>
+            </>
+          ) : (
+            <>
+              <p><strong>{previa.lidos}</strong> títulos em aberto, R$ {dinheiro(previa.total)}, vencimentos de {dataBR(previa.de)} a {dataBR(previa.ate)}.</p>
+              <ul className="lista-previa">
+                <li><strong>{previa.novos}</strong> novos (R$ {dinheiro(previa.valor_novos)})</li>
+                <li><strong>{previa.mudaram.length}</strong> com valor ou vencimento alterado</li>
+                <li><strong>{previa.sairam.length}</strong> saíram do RET (baixados) — o app procura o pagamento de cada um</li>
+              </ul>
+            </>
+          )}
           {previa.mudaram.length > 0 && (
             <details><summary className="nota">Ver alterados</summary>
               {previa.mudaram.map((m, i) => <div key={i} className="mini">{m.fornecedor} · {dataBR(m.vencimento_antes)} → {dataBR(m.vencimento)} · {dinheiro(m.valor_antes)} → {dinheiro(m.valor)}</div>)}

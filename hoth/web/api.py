@@ -11,15 +11,17 @@ import re
 import secrets
 import threading
 import time
+from urllib.parse import quote
 from collections import Counter
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .. import colagem, config
+from .. import acesso, caixa, colagem, config, fonte as fonte_dados, despesas, dre, fechamento, setores
 from ..classificador import Classificador, chave_regra_descricao, codigo_fornecedor
 from ..comprovantes import ler_pasta
 from ..conciliacao import PAGOS, SITUACOES, aplicar_resultado, conciliar
@@ -33,11 +35,16 @@ from ..fluxo import SEM_CATEGORIA, calcular, gerar_planilha, movimentos, por_mes
 from ..gravacao import PlanilhaEmUso, PlanilhaOcupada, _substituir
 from ..importacao import (arquivo_regras_fixas, carregar_regras_fixas, importar_escolhas, previa, salvar_regra_fixa,
                           titulos_identificados)
-from ..titulos import (MARCAS, ArquivoTitulos, aplicar_importacao, cadastro_base, comparar_importacao,
-                       conferir_titulos_do_malote, criar_categoria, definir_categorias, editar_malote, excluir_malote,
-                       ler_ret_abertos, novo_id_malote, titulos_em_malote)
+from ..titulos import (MARCAS, ArquivoTitulos, aplicar_importacao, cadastro_loja, comparar_importacao,
+                       aplicar_importacao_pagas, comparar_importacao_pagas, conferir_titulos_do_malote, criar_categoria,
+                       definir_categorias, editar_malote, eh_ret_pagas, excluir_malote, ler_ret_abertos, ler_ret_pagas,
+                       ligar_linha_malote, novo_id_malote, sugestoes_malote, titulos_em_malote)
 from ..plano import ErroPlano, Rascunho, editor_com_rascunho
 from ..planilha_atual import aplicar_renomeacoes, ler
+from ..resultados import bases as bases_dre
+from ..resultados import calcular as calcular_resultados
+from ..resultados import dfc as calcular_dfc
+from ..resultados import realizado_por_conta
 from ..texto import chave
 
 RAIZ = config.RAIZ
@@ -49,17 +56,43 @@ _sessoes: dict[str, dict] = {}
 _cache = {"chave": None, "conteudo": None}
 
 
-def _planilha() -> PlanilhaEmUso:
-    cfg = config.carregar()
-    return PlanilhaEmUso(cfg["planilha"], cfg["pasta_bkp"], cfg["manter_backups"])
+def _planilha():
+    """A fonte de dados configurada: PlanilhaEmUso (hoje) ou BancoEmUso (depois da troca) — mesmos métodos."""
+    return fonte_dados.fonte()
+
+
+def _origem_previa():
+    """O que a prévia do extrato lê (histórico e regras fixas): o caminho da planilha ou o próprio banco."""
+    f = _planilha()
+    return f if fonte_dados.e_banco(f) else f.caminho
+
+
+def _origem_regras() -> str:
+    """Onde as regras fixas ficam (para a tela de Aprendizado): o arquivo ao lado da planilha ou o banco."""
+    f = _planilha()
+    return f"{f.caminho} (banco)" if fonte_dados.e_banco(f) else str(arquivo_regras_fixas(f.caminho))
+
+
+def _caminho_planilha() -> Path:
+    """A planilha Excel em si (validação da migração, abrir no Excel), qualquer que seja a fonte."""
+    return Path(config.carregar()["planilha"])
+
+
+def _chave_cache(caminho: Path) -> tuple:
+    """Muda a cada gravação: o arquivo e, se existir, o diário WAL do SQLite (onde a gravação fica antes do checkpoint)."""
+    k = [str(caminho)]
+    for f in (caminho, caminho.with_name(caminho.name + "-wal")):
+        if f.exists():
+            st = f.stat()
+            k += [st.st_mtime_ns, st.st_size]
+    return tuple(k)
 
 
 def _conteudo():
     pl = _planilha()
-    st = pl.caminho.stat()
-    k = (str(pl.caminho), st.st_mtime_ns, st.st_size)
+    k = _chave_cache(pl.caminho)
     if _cache["chave"] != k:
-        _cache["conteudo"], _cache["chave"] = ler(pl.caminho), k
+        _cache["conteudo"], _cache["chave"] = fonte_dados.ler_conteudo(pl), k
     return _cache["conteudo"]
 
 
@@ -68,7 +101,12 @@ def _gravando(func):
     if not _trava.acquire(blocking=False):
         raise HTTPException(409, "Já existe uma gravação em andamento. Aguarde.")
     try:
-        return func()
+        from ..banco.gravar import BancoEmUso
+        BancoEmUso.ultimo_aviso = ""
+        r = func()
+        if BancoEmUso.ultimo_aviso and isinstance(r, dict):
+            r = {**r, "aviso_espelho": BancoEmUso.ultimo_aviso}
+        return r
     except PlanilhaOcupada as e:
         raise HTTPException(423, str(e))
     except (ValueError, ErroPlano) as e:
@@ -90,6 +128,253 @@ def _uso(cont) -> Counter:
 
 
 app = FastAPI(title="Hoth Finance")
+
+
+# ------------------------------------------------------------------- acesso (fonte banco: usuário e senha)
+COOKIE = "hoth_sessao"
+# não pedem sessão (entrar/criar o primeiro administrador) ou são desta máquina (tema da tela)
+_LIVRES_PREFIXO = ("/api/usuarios/foto/",)   # foto de perfil: aparece na tela de entrada (sem sessão)
+_LIVRES = {("GET", "/api/sessao"), ("POST", "/api/sessao/entrar"), ("POST", "/api/sessao/sair"),
+           ("POST", "/api/sessao/primeiro-admin"), ("GET", "/api/preferencias"), ("POST", "/api/preferencias")}
+
+
+# preferências desta máquina que qualquer perfil pode gravar (com sessão): não mexem nos dados
+_LOCAIS_COM_SESSAO = {("POST", "/api/preferencias/favorito")}
+
+
+def _banco_acesso() -> Path | None:
+    """O banco, quando é a fonte (aí o app pede usuário e senha); None com a planilha (app como sempre foi)."""
+    c = fonte_dados.caminhos()
+    return c["banco"] if c["fonte"] == "banco" else None
+
+
+@app.middleware("http")
+async def controle_de_acesso(request: Request, call_next):
+    """Sem sessão ⇒ 401; perfil Consulta ⇒ 403 em todo método que não seja leitura (bloqueio no servidor,
+    por método: uma rota de gravação nova já nasce bloqueada)."""
+    caminho, metodo = request.url.path, request.method
+    if not caminho.startswith("/api/") or (metodo, caminho) in _LIVRES or (metodo == "GET" and caminho.startswith(_LIVRES_PREFIXO)):
+        return await call_next(request)
+    banco = _banco_acesso()
+    if banco is None:
+        return await call_next(request)
+    s = acesso.sessao(banco, request.cookies.get(COOKIE))
+    if s is None:
+        return JSONResponse({"detail": "Entre com usuário e senha."}, status_code=401)
+    if s.perfil != "admin" and metodo not in ("GET", "HEAD") and (metodo, caminho) not in _LOCAIS_COM_SESSAO:
+        return JSONResponse({"detail": "Perfil Consulta: somente leitura."}, status_code=403)
+    marca = acesso.atual.set(s)
+    try:
+        return await call_next(request)
+    finally:
+        acesso.atual.reset(marca)
+
+
+def _guardar_cookie(resposta: Response, s):
+    resposta.set_cookie(COOKIE, s.token, httponly=True, samesite="strict")   # sem validade: some ao fechar o app
+    try:   # só o NOME do último que entrou neste computador (a senha nunca é guardada)
+        DADOS.mkdir(parents=True, exist_ok=True)
+        (DADOS / "ultimo_usuario.txt").write_text(s.nome, encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _ler_local(nome: str) -> str:
+    try:
+        return (DADOS / nome).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _ultimo_usuario() -> str:
+    return _ler_local("ultimo_usuario.txt")
+
+
+class Favorito(BaseModel):
+    nome: str
+
+
+@app.post("/api/preferencias/favorito")
+def preferencias_favorito(req: Favorito):
+    """Usuário que aparece primeiro na entrada DESTE computador ("" tira)."""
+    banco = _banco_acesso()
+    nome = req.nome.strip()
+    if nome and (banco is None or not any(u["nome"] == nome and u["ativo"] for u in acesso.listar_usuarios(banco))):
+        raise HTTPException(400, "Usuário não encontrado.")
+    DADOS.mkdir(parents=True, exist_ok=True)
+    (DADOS / "usuario_favorito.txt").write_text(nome, encoding="utf-8")
+    return {"favorito": nome}
+
+
+class Entrada(BaseModel):
+    nome: str
+    senha: str
+
+
+@app.get("/api/sessao")
+def sessao_estado(request: Request):
+    banco = _banco_acesso()
+    if banco is None:
+        return {"ativo": False, "precisa_criar_admin": False, "usuario": None, "ultimo_usuario": "", "usuarios": [], "favorito": ""}
+    s = acesso.sessao(banco, request.cookies.get(COOKIE))
+    # sem sessão: os cartões da tela de entrada (só ativos; administradores primeiro) — nunca dados de senha
+    usuarios = [] if s else [{"nome": u["nome"], "perfil": u["perfil"], "foto": u["foto"]} for u in
+                             sorted(acesso.listar_usuarios(banco), key=lambda u: (u["perfil"] != "admin", u["criado_em"] or "")) if u["ativo"]]
+    return {"ativo": True, "precisa_criar_admin": not acesso.ha_usuarios(banco),
+            "usuario": {"nome": s.nome, "perfil": s.perfil, "foto": acesso.foto(banco, s.nome) is not None} if s else None,
+            "ultimo_usuario": _ultimo_usuario(),
+            "usuarios": usuarios, "favorito": _ler_local("usuario_favorito.txt")}
+
+
+@app.post("/api/sessao/entrar")
+def sessao_entrar(req: Entrada, resposta: Response):
+    banco = _banco_acesso()
+    if banco is None:
+        raise HTTPException(400, "O acesso com senha só vale com o banco de dados como fonte.")
+    try:
+        s = acesso.entrar(banco, req.nome, req.senha)
+    except acesso.Bloqueado as e:
+        raise HTTPException(429, str(e))
+    except acesso.SenhaInvalida as e:
+        raise HTTPException(401, str(e))
+    _guardar_cookie(resposta, s)
+    return {"nome": s.nome, "perfil": s.perfil}
+
+
+@app.post("/api/sessao/sair")
+def sessao_sair(request: Request, resposta: Response):
+    acesso.sair(request.cookies.get(COOKIE))
+    resposta.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+@app.post("/api/sessao/primeiro-admin")
+def sessao_primeiro_admin(req: Entrada, resposta: Response):
+    banco = _banco_acesso()
+    if banco is None or acesso.ha_usuarios(banco):
+        raise HTTPException(403, "O administrador já foi criado.")
+    try:
+        acesso.criar_usuario(banco, req.nome, req.senha, "admin", por=None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    s = acesso.entrar(banco, req.nome, req.senha)
+    _guardar_cookie(resposta, s)
+    return {"nome": s.nome, "perfil": s.perfil}
+
+
+def _admin() -> tuple[Path, str]:
+    s, banco = acesso.atual.get(), _banco_acesso()
+    if banco is None:
+        raise HTTPException(400, "Usuários só existem com o banco de dados como fonte.")
+    if s is None or s.perfil != "admin":
+        raise HTTPException(403, "Só o administrador gerencia usuários.")
+    return banco, s.nome
+
+
+def _usuarios_fazer(f):
+    try:
+        f()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+class NovoUsuario(BaseModel):
+    nome: str
+    senha: str
+    perfil: str = "consulta"
+
+
+class NovaSenha(BaseModel):
+    nome: str
+    nova: str
+
+
+class MinhaSenha(BaseModel):
+    atual: str
+    nova: str
+
+
+class Ativo(BaseModel):
+    nome: str
+    ativo: bool
+
+
+@app.get("/api/usuarios")
+def usuarios_listar():
+    banco, _ = _admin()
+    return acesso.listar_usuarios(banco)
+
+
+@app.post("/api/usuarios/criar")
+def usuarios_criar(req: NovoUsuario):
+    banco, por = _admin()
+    return _usuarios_fazer(lambda: acesso.criar_usuario(banco, req.nome, req.senha, req.perfil, por=por))
+
+
+@app.post("/api/usuarios/senha")
+def usuarios_senha(req: NovaSenha):
+    banco, por = _admin()
+    return _usuarios_fazer(lambda: acesso.trocar_senha(banco, req.nome, req.nova, por=por))
+
+
+@app.post("/api/usuarios/ativo")
+def usuarios_ativo(req: Ativo):
+    banco, por = _admin()
+    return _usuarios_fazer(lambda: acesso.definir_ativo(banco, req.nome, req.ativo, por=por))
+
+
+class Renomear(BaseModel):
+    nome: str
+    novo: str
+
+
+class FotoPerfil(BaseModel):
+    nome: str
+    imagem: str | None = None   # data URL (data:image/jpeg;base64,…) ou None para tirar
+
+
+@app.post("/api/usuarios/renomear")
+def usuarios_renomear(req: Renomear):
+    banco, por = _admin()
+
+    def fazer():
+        acesso.renomear(banco, req.nome, req.novo, por=por)
+        for arq in ("ultimo_usuario.txt", "usuario_favorito.txt"):   # as preferências deste computador acompanham
+            if _ler_local(arq).lower() == req.nome.lower():
+                (DADOS / arq).write_text(req.novo.strip(), encoding="utf-8")
+    return _usuarios_fazer(fazer)
+
+
+@app.post("/api/usuarios/foto")
+def usuarios_foto(req: FotoPerfil):
+    import base64
+    banco, por = _admin()
+    imagem = None
+    if req.imagem:
+        try:
+            imagem = base64.b64decode(req.imagem.split(",", 1)[-1], validate=True)
+        except ValueError:
+            raise HTTPException(400, "Imagem inválida.")
+    return _usuarios_fazer(lambda: acesso.definir_foto(banco, req.nome, imagem, por=por))
+
+
+@app.get("/api/usuarios/foto/{nome}")
+def usuarios_foto_ler(nome: str):
+    banco = _banco_acesso()
+    dados = acesso.foto(banco, nome) if banco else None
+    if not dados:
+        raise HTTPException(404, "Sem foto.")
+    tipo = "image/png" if dados[:4] == b"\x89PNG" else "image/webp" if dados[:4] == b"RIFF" else "image/jpeg"
+    return Response(dados, media_type=tipo, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/usuarios/minha-senha")
+def usuarios_minha_senha(req: MinhaSenha, request: Request):
+    s, banco = acesso.atual.get(), _banco_acesso()
+    if s is None or banco is None:
+        raise HTTPException(401, "Entre com usuário e senha.")
+    return _usuarios_fazer(lambda: acesso.trocar_minha_senha(banco, request.cookies.get(COOKIE), req.atual, req.nova))
 
 
 @app.middleware("http")
@@ -120,6 +405,7 @@ def estado():
             ultima_data[l["banco"]] = l["data"]
     return {
         "empresa": cont.estrutura.empresa, "ano": cont.estrutura.ano, "planilha": str(pl.caminho),
+        "fonte": "banco" if fonte_dados.e_banco(pl) else "planilha",
         "planilha_aberta": aberta, "lancamentos": len(lanc), "pendentes": len(pendentes),
         "pendentes_valor": round(sum(l["valor"] for l in pendentes), 2),
         "bancos": [{"banco": b, "lancamentos": n, "ultima_data": ultima_data.get(b)} for b, n in por_banco.most_common()],
@@ -143,7 +429,7 @@ async def importacao_previa(arquivo: UploadFile = File(...)):
         destino.write_bytes(dados)
     cfg = config.carregar()
     try:
-        p = previa(destino, _planilha().caminho, cfg["pasta_comprovantes"])
+        p = previa(destino, _origem_previa(), cfg["pasta_comprovantes"])
     except ValueError as e:
         raise HTTPException(400, str(e))
     token = secrets.token_urlsafe(12)
@@ -193,7 +479,7 @@ class Abrir(BaseModel):
 @app.post("/api/abrir")
 def abrir_planilha(req: Abrir):
     """Abre a planilha no Excel deste computador (oficial ou a do fluxo projetado). Lembrete: aberta, ela impede gravar."""
-    caminho = _planilha().caminho if req.qual == "oficial" else _arquivo_fluxo().caminho
+    caminho = _caminho_planilha() if req.qual == "oficial" else _arquivo_fluxo().caminho
     if not caminho.exists():
         raise HTTPException(404, f"Planilha não encontrada: {caminho}")
     os.startfile(str(caminho))
@@ -251,7 +537,7 @@ class GravarCaixa(BaseModel):
 @app.post("/api/caixa/gravar")
 def caixa_gravar(req: GravarCaixa):
     def fazer():
-        cont = ler(_planilha().caminho)   # leitura fresca: a planilha pode ter mudado depois da colagem
+        cont = fonte_dados.ler_conteudo()   # leitura fresca: a planilha pode ter mudado depois da colagem
         regs = colagem.registros([l.model_dump() for l in req.linhas], _contas_ativas(cont),
                                  {l["id"] for l in cont.lancamentos})
         if not regs:
@@ -343,13 +629,26 @@ def cp_titulos(situacao: str = "", busca: str = "", ate: dt.date | None = None):
 async def cp_previa(arquivo: UploadFile = File(...)):
     dados = await arquivo.read()
     if Path(arquivo.filename or "").suffix.lower() != ".xls":
-        raise HTTPException(400, "Envie o relatório de contas a pagar em aberto do RET (.xls)")
+        raise HTTPException(400, "Envie o relatório do RET de contas em aberto ou de contas pagas (.xls)")
     h = hashlib.sha256(dados).hexdigest()
     pasta = DADOS / "Contas a Pagar" / f"{dt.date.today():%Y-%m}"
     pasta.mkdir(parents=True, exist_ok=True)
     destino = pasta / f"{Path(arquivo.filename).stem} [{h[:8]}].xls"
     if not destino.exists():
         destino.write_bytes(dados)
+    from ..leitores import _linhas_xls
+    if eh_ret_pagas(_linhas_xls(destino)):
+        try:
+            lido = ler_ret_pagas(destino)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        cmp = comparar_importacao_pagas(_contas_pagar()[0], lido)
+        token = secrets.token_urlsafe(12)
+        _cp_sessoes[token] = {"arquivo": str(destino), "sha256": h, "tipo": "pagas"}
+        return {"tipo": "pagas", "token": token, "arquivo": arquivo.filename, "lidos": cmp["lidos"], "total": cmp["total"],
+                "de": cmp["de"], "ate": cmp["ate"], "novos": len(cmp["novos"]), "conhecidos": cmp["conhecidos"],
+                "ja_registrados": cmp["ja_registrados"], "valor_novos": round(sum(t["pago_ret"] for t in cmp["novos"]), 2),
+                "mudaram": [], "sairam": []}
     try:
         lido = ler_ret_abertos(destino)
     except ValueError as e:
@@ -357,10 +656,10 @@ async def cp_previa(arquivo: UploadFile = File(...)):
     carteira, *_ = _contas_pagar()
     cmp = comparar_importacao(carteira, lido)
     token = secrets.token_urlsafe(12)
-    _cp_sessoes[token] = {"arquivo": str(destino), "sha256": h}
+    _cp_sessoes[token] = {"arquivo": str(destino), "sha256": h, "tipo": "abertos"}
     resumo = lambda lista: [{k: t.get(k) for k in ("fornecedor", "documento", "vencimento", "valor",
                                                    "valor_antes", "vencimento_antes")} for t in lista[:300]]
-    return {"token": token, "arquivo": arquivo.filename, "lidos": cmp["lidos"], "total": cmp["total"],
+    return {"tipo": "abertos", "token": token, "arquivo": arquivo.filename, "lidos": cmp["lidos"], "total": cmp["total"],
             "de": cmp["de"], "ate": cmp["ate"], "novos": len(cmp["novos"]), "mudaram": resumo(cmp["mudaram"]),
             "sairam": resumo(cmp["sairam"]), "valor_novos": round(sum(t["valor"] for t in cmp["novos"]), 2)}
 
@@ -392,23 +691,23 @@ def _arquivo_fluxo() -> PlanilhaEmUso:
     return PlanilhaEmUso(caminho, bkp, cfg.get("manter_backups", 60))
 
 
-def _base() -> dict:
-    """Cadastro de categorias da versão Base: no pacote vai junto do executável; no código, fica na pasta acima."""
+def _loja() -> dict:
+    """Cadastro de categorias da versão da loja: no pacote vai junto do executável; no código, fica na pasta acima."""
     cfg = config.carregar()
-    if cfg.get("cadastro_base"):
-        return cadastro_base(cfg["cadastro_base"])
-    no_pacote = RAIZ / "cadastro_base.sqlite3"
-    return cadastro_base(no_pacote if no_pacote.exists() else RAIZ.parent / "Dados" / "classificacoes.sqlite3")
+    if cfg.get("cadastro_loja"):
+        return cadastro_loja(cfg["cadastro_loja"])
+    no_pacote = RAIZ / "cadastro_loja.sqlite3"
+    return cadastro_loja(no_pacote if no_pacote.exists() else RAIZ.parent / "Dados" / "classificacoes.sqlite3")
 
 
 def _categorias_efetivas(carteira) -> tuple[dict, dict]:
-    """({código: categoria} usado no fluxo, {código: origem}). Sem escolha sua, vale a da versão Base."""
+    """({código: categoria} usado no fluxo, {código: origem}). Sem escolha sua, vale a da versão da loja."""
     proprias = carteira.categoria_por_codigo()
     validas = {chave(n): n for n in carteira.nomes_categorias()}
     efetivas, origem = {}, {}
-    for cod, cat in _base().items():
+    for cod, cat in _loja().items():
         if chave(cat) in validas:
-            efetivas[cod], origem[cod] = validas[chave(cat)], "base"
+            efetivas[cod], origem[cod] = validas[chave(cat)], "exemplo"
     for cod, cat in proprias.items():
         efetivas[cod], origem[cod] = cat, "voce"
     return efetivas, origem
@@ -472,9 +771,17 @@ def cp_importar(req: Token):
             raise ValueError("O relatório mudou depois da prévia. Envie de novo.")
         cont = _conteudo()
         carteira = _arquivo_titulos().ler()
-        clf = Classificador(cont.lancamentos, None, carregar_regras_fixas(_planilha().caminho))
+        clf = Classificador(cont.lancamentos, None, fonte_dados.regras_fixas())
         classificar = lambda t: clf.classificar({"banco": "Caixa Loja", "descricao": t["fornecedor"],
                                                  "valor": -t["valor"]}).conta
+        if s.get("tipo") == "pagas":
+            cmp = aplicar_importacao_pagas(carteira, ler_ret_pagas(s["arquivo"]), classificar)
+            detalhe = (f"{cmp['lidos']} contas pagas no RET (baixas de {cmp['de']:%d/%m/%Y} a {cmp['ate']:%d/%m/%Y}): "
+                       f"{len(cmp['novos'])} boletos novos, {cmp['conhecidos']} já conhecidos, "
+                       f"{cmp['ja_registrados']} já registrados")
+            backup = _gravar_carteira(carteira, "Importação RET pagas", detalhe)
+            _cp_sessoes.pop(req.token, None)
+            return {"detalhe": detalhe, "backup": str(backup) if backup else None}
         cmp = aplicar_importacao(carteira, ler_ret_abertos(s["arquivo"]), classificar)
         detalhe = (f"{cmp['lidos']} títulos em aberto (vencimentos {cmp['de']:%d/%m/%Y} a {cmp['ate']:%d/%m/%Y}): "
                    f"{len(cmp['novos'])} novos, {len(cmp['mudaram'])} alterados, {len(cmp['sairam'])} saíram do RET")
@@ -598,6 +905,28 @@ def cp_malote_editar(req: EdicaoMalote):
     return _gravando(fazer)
 
 
+class LigacaoMalote(BaseModel):
+    malote: str
+    ordem: int
+    titulo: str
+    conferido: bool = False
+
+
+@app.post("/api/cp/malote/ligar")
+def cp_malote_ligar(req: LigacaoMalote):
+    if not req.conferido:
+        raise HTTPException(400, "Confirme que conferiu o boleto antes de ligar.")
+
+    def fazer():
+        carteira = _arquivo_titulos().ler()
+        t = ligar_linha_malote(carteira, req.malote, req.ordem, req.titulo)
+        detalhe = f"Malote {req.malote}: linha {req.ordem} ligada a {t['fornecedor']} (doc. {t['documento']})"
+        _gravar_carteira(carteira, "Malote ligado", detalhe)
+        return {"detalhe": detalhe}
+
+    return _gravando(fazer)
+
+
 class ExclusaoMalote(BaseModel):
     id: str
     conferido: bool = False
@@ -623,6 +952,7 @@ def cp_malote_excluir(req: ExclusaoMalote):
 def cp_malotes():
     carteira, resultado, *_ = _contas_pagar()
     nomes = carteira.por_id()
+    sugestoes = sugestoes_malote(carteira)
     saida = []
     for m in sorted(carteira.malotes, key=lambda m: m["envio"], reverse=True):
         valores = []
@@ -633,13 +963,563 @@ def cp_malotes():
                             "fornecedor": t["fornecedor"] if t else "", "vencimento": t["vencimento"] if t else None,
                             "documento": t["documento"] if t else "", "parcela": t["parcela"] if t else "",
                             "situacao": r.get("situacao", ""), "situacao_texto": SITUACOES.get(r.get("situacao", ""), ""),
-                            "voltou": r.get("situacao") in PAGOS, "data_pagamento": r.get("data_pagamento")})
+                            "voltou": r.get("situacao") in PAGOS, "data_pagamento": r.get("data_pagamento"),
+                            "ordem": v["ordem"],
+                            "sugestoes": [{k: s.get(k) for k in ("id", "fornecedor", "documento", "vencimento", "baixa_ret")}
+                                          for s in sugestoes.get((m["id"], v["ordem"]), [])]})
         pend = [v for v in valores if not v["voltou"]]
         saida.append({**m, "valores": valores, "quantidade": len(valores),
+                      "para_ligar": sum(1 for v in valores if v["sugestoes"]),
                       "soma": round(sum(v["valor"] for v in valores), 2), "pendentes": len(pend),
                       "valor_pendente": round(sum(v["valor"] for v in pend), 2),
                       "dias": (dt.date.today() - m["envio"]).days if isinstance(m["envio"], dt.date) else None})
     return saida
+
+
+@app.get("/api/resultados")
+def resultados():
+    """Faturamento, CMV, EBITDA e demais linhas da DRE, mês a mês, para o Painel e o Dashboard."""
+    try:
+        return calcular_resultados(_conteudo())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def _assinatura_ajustes(ajustes) -> str:
+    """Muda quando alguém mexe na aba Ajustes DRE: a tela não grava por cima de uma alteração que não viu."""
+    linhas = sorted(json.dumps([a["ano"], a["mes"], a["conta"], a["tipo"], round(float(a["valor"] or 0), 2), a.get("motivo") or ""],
+                               ensure_ascii=False) for a in ajustes)
+    return hashlib.sha256("\n".join(linhas).encode()).hexdigest()[:16]
+
+
+@app.get("/api/ajustes")
+def ajustes_ler():
+    cont = _conteudo()
+    est = cont.estrutura
+    grupos = {g.codigo: g for g in est.grupos}
+    contas = [{"nome": c.nome, "codigo": c.codigo, "grupo": c.grupo_na_dre, "grupo_nome": grupos[c.grupo_na_dre].nome,
+               "saida": grupos[c.grupo_na_dre].natureza != "Entrada", "manual": c.dre_manual}
+              for c in sorted(est.contas, key=lambda c: c.codigo) if c.entra_dre and c.ativa and c.grupo_na_dre in grupos]
+    return {"ano": est.ano, "meses_fechados": cont.meses_fechados, "contas": contas,
+            "ajustes": [{k: a[k] for k in ("ano", "mes", "conta", "tipo", "valor", "motivo")} for a in cont.ajustes],
+            "bases": bases_dre(cont), "assinatura": _assinatura_ajustes(cont.ajustes)}
+
+
+class Ajuste(BaseModel):
+    ano: int
+    mes: int
+    conta: str
+    tipo: str
+    valor: float
+    motivo: str = ""
+
+
+class GravarAjustes(BaseModel):
+    ajustes: list[Ajuste]
+    assinatura: str
+    resumo: str = ""
+
+
+@app.post("/api/ajustes")
+def ajustes_gravar(req: GravarAjustes):
+    def fazer():
+        cont = _conteudo()
+        if _assinatura_ajustes(cont.ajustes) != req.assinatura:
+            raise ValueError("A aba Ajustes DRE mudou na planilha depois que a tela abriu. Atualize a tela e refaça.")
+        validas = {chave(c.nome): c.nome for c in cont.estrutura.contas}
+        lista = []
+        for a in req.ajustes:
+            if chave(a.conta) not in validas:
+                raise ValueError(f"Conta não existe: {a.conta}")
+            if a.tipo not in ("SOMA", "SUBSTITUI") or not 1 <= a.mes <= 12:
+                raise ValueError(f"Ajuste inválido: {a.conta} mês {a.mes} tipo {a.tipo}")
+            lista.append({"ano": a.ano, "mes": a.mes, "conta": validas[chave(a.conta)], "tipo": a.tipo,
+                          "valor": round(a.valor, 2), "motivo": a.motivo.strip()})
+        lista.sort(key=lambda a: (a["ano"], a["conta"], a["mes"]))
+        bkp = _planilha().gravar_ajustes(lista, detalhe=req.resumo or f"{len(lista)} ajustes")
+        return {"detalhe": f"Ajustes gravados: {req.resumo or len(lista)}", "backup": str(bkp)}
+
+    return _gravando(fazer)
+
+
+def _contas_dre(est) -> list[dict]:
+    grupos = {g.codigo: g for g in est.grupos}
+    return [{"nome": c.nome, "codigo": c.codigo, "grupo": c.grupo_na_dre, "grupo_nome": grupos[c.grupo_na_dre].nome,
+             "saida": grupos[c.grupo_na_dre].natureza != "Entrada", "manual": c.dre_manual}
+            for c in sorted(est.contas, key=lambda c: c.codigo) if c.entra_dre and c.ativa and c.grupo_na_dre in grupos]
+
+
+def _assinatura_orcamento(linhas) -> str:
+    texto = "\n".join(sorted(f'{o["ano"]}|{o["mes"]}|{o["conta"]}|{round(float(o["valor"] or 0), 2)}' for o in linhas))
+    return hashlib.sha256(texto.encode()).hexdigest()[:16]
+
+
+@app.get("/api/orcamento")
+def orcamento_ler():
+    """Previsto (aba Orçamento) e realizado da DRE por conta e mês. Separado dos Ajustes DRE de propósito."""
+    cont = _conteudo()
+    est = cont.estrutura
+    return {"ano": est.ano, "meses_fechados": cont.meses_fechados, "contas": _contas_dre(est),
+            "orcamento": [{"ano": o["ano"], "mes": o["mes"], "conta": o["conta"], "valor": float(o["valor"] or 0)}
+                          for o in cont.orcamento if o["ano"] == est.ano and o["conta"]],
+            "realizado": realizado_por_conta(cont), "assinatura": _assinatura_orcamento(cont.orcamento)}
+
+
+class LinhaOrcamento(BaseModel):
+    ano: int
+    mes: int
+    conta: str
+    valor: float
+
+
+class GravarOrcamento(BaseModel):
+    linhas: list[LinhaOrcamento]
+    assinatura: str
+    resumo: str = ""
+
+
+@app.post("/api/orcamento")
+def orcamento_gravar(req: GravarOrcamento):
+    def fazer():
+        cont = _conteudo()
+        if _assinatura_orcamento(cont.orcamento) != req.assinatura:
+            raise ValueError("A aba Orçamento mudou na planilha depois que a tela abriu. Atualize a tela e refaça.")
+        validas = {chave(c.nome): c.nome for c in cont.estrutura.contas}
+        vistos, lista = set(), []
+        # linhas de outros anos ficam como estão
+        lista += [{"ano": o["ano"], "mes": o["mes"], "conta": o["conta"], "valor": o["valor"]}
+                  for o in cont.orcamento if o["ano"] != cont.estrutura.ano]
+        for o in req.linhas:
+            if chave(o.conta) not in validas:
+                raise ValueError(f"Conta não existe: {o.conta}")
+            if not 1 <= o.mes <= 12 or o.ano != cont.estrutura.ano:
+                raise ValueError(f"Linha inválida: {o.conta} mês {o.mes}/{o.ano}")
+            k = (chave(o.conta), o.mes)
+            if k in vistos:
+                raise ValueError(f"Conta repetida no mesmo mês: {o.conta} mês {o.mes}")
+            vistos.add(k)
+            lista.append({"ano": o.ano, "mes": o.mes, "conta": validas[chave(o.conta)], "valor": o.valor})  # sem arredondar: preserva o que não foi editado
+        lista.sort(key=lambda o: (o["ano"], o["conta"], o["mes"]))
+        bkp = _planilha().gravar_orcamento(lista, detalhe=req.resumo or f"{len(lista)} linhas")
+        return {"detalhe": f"Orçamento gravado: {req.resumo or len(lista)}", "backup": str(bkp)}
+
+    return _gravando(fazer)
+
+
+@app.get("/api/dfc")
+def dfc_ler():
+    """Fluxo de caixa realizado (DFC) por grupo e conta, mês a mês, com saldos por banco."""
+    cont = _conteudo()
+    return {**calcular_dfc(cont), "meses_fechados": cont.meses_fechados}
+
+
+# ---------------------------------------------------------------- DRE Gerencial
+def _meses(texto: str) -> list[int]:
+    try:
+        meses = sorted({int(x) for x in texto.split(",") if x.strip()})
+    except ValueError:
+        raise HTTPException(400, "Meses inválidos.")
+    if not meses or not all(1 <= m <= 12 for m in meses):
+        raise HTTPException(400, "Meses inválidos.")
+    return meses
+
+
+@app.get("/api/despesas")
+def despesas_ler(de: int = 1, ate: int = 0):
+    """Contas e Despesas: pagamentos do período por categoria, maiores lançamentos/contas/fornecedores e contas a pagar."""
+    cont = _conteudo()
+    ate = ate or max(1, min(12, cont.meses_fechados))
+    if not 1 <= de <= ate <= 12:
+        raise HTTPException(400, "Período inválido.")
+    carteira, resultado, favorecidos, _ = _contas_pagar()
+    return {**despesas.calcular(cont, carteira, resultado, de, ate, favorecidos=favorecidos), "meses_fechados": cont.meses_fechados}
+
+
+@app.get("/api/caixa/painel")
+def caixa_painel():
+    """Painel do Fluxo de Caixa: cascata da geração de caixa (DFC) e tendência/provisões dos próximos meses."""
+    cont = _conteudo()
+    real = caixa.realizado(cont)
+    carteira, resultado, _, lanc = _contas_pagar()
+    proj = caixa.projetado(cont, real, _movimentos(carteira, resultado), carteira.entradas, dt.date.today(), sugestao_entradas(lanc))
+    return {"realizado": real, "projetado": proj}
+
+
+@app.post("/api/banco/importar")
+def banco_importar():
+    """Validação da migração: gera o banco (Dados\\validacao\\Hoth.db) a partir da planilha configurada. Só LÊ a planilha."""
+    from ..banco import validacao
+    if not _trava.acquire(blocking=False):
+        raise HTTPException(409, "Já existe uma gravação em andamento. Aguarde.")
+    try:
+        return validacao.gerar(_caminho_planilha())
+    finally:
+        _trava.release()
+
+
+PASTA_RELATORIOS = config.RAIZ / "Dados" / "validacao" / "relatorios"
+
+
+class Confirmacao(BaseModel):
+    confirmacao: str
+
+
+@app.get("/api/banco/troca")
+def banco_troca_estado():
+    from ..banco.troca import pode_trocar
+    c = fonte_dados.caminhos()
+    return {"fonte": c["fonte"], "banco": str(c["banco"]), "planilha": str(c["planilha"]),
+            **pode_trocar(c["planilha"], PASTA_RELATORIOS)}
+
+
+@app.post("/api/banco/trocar")
+def banco_trocar(req: Confirmacao):
+    """A troca para o banco (só com o relatório de validação ✓ e a confirmação digitada)."""
+    from ..banco.troca import trocar
+    if req.confirmacao.strip().upper() != "TROCAR":
+        raise HTTPException(400, "Digite TROCAR para confirmar.")
+    c = fonte_dados.caminhos()
+    if c["fonte"] == "banco":
+        raise HTTPException(400, "O app já usa o banco de dados.")
+    return _gravando(lambda: trocar(c["planilha"], c["banco"], c["espelho"], PASTA_RELATORIOS))
+
+
+@app.post("/api/banco/voltar")
+def banco_voltar(req: Confirmacao):
+    from ..banco.troca import voltar_para_planilha
+    if req.confirmacao.strip().upper() != "VOLTAR":
+        raise HTTPException(400, "Digite VOLTAR para confirmar.")
+    return _gravando(lambda: voltar_para_planilha(fonte_dados.caminhos()["banco"]))
+
+
+@app.post("/api/banco/relatorio")
+def banco_relatorio():
+    """Relatório de validação completo (importação + conferência + cenários, só em cópias) — arquivado. Leva minutos."""
+    from ..banco.relatorio import gerar_relatorio
+    if not _trava.acquire(blocking=False):
+        raise HTTPException(409, "Já existe uma gravação em andamento. Aguarde.")
+    try:
+        return gerar_relatorio(_caminho_planilha(), config.RAIZ / "Dados" / "validacao" / "trabalho", PASTA_RELATORIOS)
+    finally:
+        _trava.release()
+
+
+@app.get("/api/banco/relatorios")
+def banco_relatorios():
+    from ..banco.relatorio import listar_relatorios
+    return listar_relatorios(PASTA_RELATORIOS)
+
+
+@app.get("/api/banco/relatorios/{nome}")
+def banco_relatorio_ler(nome: str):
+    from ..banco.relatorio import ler_relatorio
+    try:
+        return ler_relatorio(PASTA_RELATORIOS, nome)
+    except (ValueError, OSError):
+        raise HTTPException(404, "Relatório não encontrado.")
+
+
+@app.post("/api/banco/cenarios")
+def banco_cenarios():
+    """Roda os cenários (extrato, Caixa Loja, reclassificar, dado antigo, comentário, manual, ajustes, orçamento, DRE
+    Manual, fatura, fechar/reabrir, regra fixa) numa CÓPIA da planilha e num banco gerado dela, e compara. Leva minutos
+    (o Excel grava a cópia a cada cenário). A planilha oficial só é copiada."""
+    from ..banco.cenarios import rodar
+    if not _trava.acquire(blocking=False):
+        raise HTTPException(409, "Já existe uma gravação em andamento. Aguarde.")
+    try:
+        pasta = config.RAIZ / "Dados" / "validacao" / "cenarios"
+        r = rodar(_caminho_planilha(), pasta, progresso=lambda m: None)
+        return {"ok": all(x["ok"] for x in r), "cenarios": r, "quando": dt.datetime.now().replace(microsecond=0).isoformat()}
+    finally:
+        _trava.release()
+
+
+@app.get("/api/banco/conferencia")
+def banco_conferencia():
+    """Planilha × banco: dados campo a campo, regras e indicadores mês a mês."""
+    from ..banco import validacao
+    return validacao.conferir_arquivos(_caminho_planilha())
+
+
+@app.get("/api/fechamento")
+def fechamento_ler():
+    """Situação do fechamento: quantos meses estão fechados e o que falta conferir no próximo."""
+    cont = _conteudo()
+    mf = cont.meses_fechados
+    proximo = mf + 1 if mf < 12 else None
+    pend = fechamento.checar(cont, calcular_dfc(cont), proximo) if proximo else []
+    return {"ano": cont.estrutura.ano, "meses_fechados": mf, "proximo": proximo, "pendencias": pend}
+
+
+class Fechar(BaseModel):
+    acao: str           # "fechar" | "reabrir"
+    motivo: str = ""
+    confirmar: bool = False
+
+
+@app.post("/api/fechamento")
+def fechamento_gravar(req: Fechar):
+    def fazer():
+        cont = fonte_dados.ler_conteudo()
+        mf, ano = cont.meses_fechados, cont.estrutura.ano
+        nomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+        motivo = req.motivo.strip()
+        if req.acao == "fechar":
+            if mf >= 12:
+                raise ValueError("Os 12 meses já estão fechados.")
+            pend = fechamento.checar(cont, calcular_dfc(cont), mf + 1)
+            if pend and not req.confirmar:
+                raise HTTPException(409, "Pendências: " + "; ".join(p["texto"] for p in pend) + ". Feche mesmo assim informando o motivo.")
+            if pend and len(motivo) < 3:
+                raise ValueError("Com pendência, escreva o motivo para fechar mesmo assim.")
+            novo = mf + 1
+            detalhe = f"{nomes[novo - 1].capitalize()}/{ano} fechado ({mf} → {novo} meses fechados)" + (
+                f" com {len(pend)} pendência(s): " + "; ".join(p["texto"] for p in pend) if pend else "") + (f" · motivo: {motivo}" if motivo else "")
+            acao = "Fechamento do mês"
+        elif req.acao == "reabrir":
+            if mf <= 0:
+                raise ValueError("Não há mês fechado para reabrir.")
+            if len(motivo) < 3:
+                raise ValueError("Escreva o motivo para reabrir o mês.")
+            novo = mf - 1
+            detalhe = f"{nomes[mf - 1].capitalize()}/{ano} reaberto ({mf} → {novo} meses fechados) · motivo: {motivo}"
+            acao = "Reabertura do mês"
+        else:
+            raise ValueError("Ação inválida.")
+        _planilha().definir_meses_fechados(novo, acao=acao, detalhe=detalhe)
+        return {"detalhe": detalhe, "meses_fechados": novo}
+
+    return _gravando(fazer)
+
+
+@app.get("/api/dre-manual")
+def dre_manual_ler():
+    """Grade das contas com "Valor na DRE = Manual": conta × mês, como está na aba DRE Manual."""
+    cont = _conteudo()
+    vals = {(chave(d["conta"]), int(d["mes"])): d["valor"] for d in cont.dre_manual if d["ano"] == cont.estrutura.ano}
+    grupos = {g.codigo: g.nome for g in cont.estrutura.grupos}
+    contas = [{"codigo": c.codigo, "conta": c.nome, "grupo": grupos.get(c.grupo_na_dre or c.grupo, ""),
+               "valores": [vals.get((chave(c.nome), m)) for m in range(1, 13)]}
+              for c in sorted(cont.estrutura.contas, key=lambda c: c.codigo) if c.dre_manual]
+    return {"ano": cont.estrutura.ano, "meses_fechados": cont.meses_fechados, "contas": contas,
+            "assinatura": dre.assinatura_dre_manual([d for d in cont.dre_manual if d["ano"] == cont.estrutura.ano])}
+
+
+class AlteracaoManual(BaseModel):
+    codigo: str
+    mes: int = Field(ge=1, le=12)
+    valor: float | None = None
+
+
+class GravarDreManual(BaseModel):
+    alteracoes: list[AlteracaoManual]
+    assinatura: str
+    motivo: str = ""
+    confirmar: bool = False
+
+
+@app.post("/api/dre-manual")
+def dre_manual_gravar(req: GravarDreManual):
+    def fazer():
+        cont = fonte_dados.ler_conteudo()
+        ano = cont.estrutura.ano
+        atuais = [d for d in cont.dre_manual if d["ano"] == ano]
+        if dre.assinatura_dre_manual(atuais) != req.assinatura:
+            raise ValueError("A DRE Manual mudou na planilha depois que a tela abriu. Recarregue a tela.")
+        if len(req.motivo.strip()) < 3:
+            raise ValueError("Escreva o motivo da alteração (fica no histórico).")
+        manuais = {c.codigo: c for c in cont.estrutura.contas if c.dre_manual}
+        for a in req.alteracoes:
+            if a.codigo not in manuais:
+                raise ValueError(f"A conta {a.codigo} não é de DRE Manual.")
+        vals = {(chave(d["conta"]), int(d["mes"])): d["valor"] for d in atuais}
+        atual = {(c.codigo, m): vals.get((chave(c.nome), m)) for c in manuais.values() for m in range(1, 13)}
+        mud = dre.diff_dre_manual(atual, [a.model_dump() for a in req.alteracoes])
+        if not mud:
+            raise ValueError("Nada mudou.")
+        fechados = sorted({m["mes"] for m in mud if m["mes"] <= cont.meses_fechados})
+        if fechados and not req.confirmar:
+            raise HTTPException(409, f"{', '.join(f'{m:02d}/{ano}' for m in fechados)} já está fechado. Confirme para alterar mesmo assim.")
+        detalhe = "; ".join(f"{manuais[m['codigo']].nome} {m['mes']:02d}/{ano}: {_txt(m['antes']) if m['antes'] is not None else '(vazio)'} → "
+                            f"{_txt(m['valor']) if m['valor'] is not None else '(vazio)'}" for m in mud) + f" · motivo: {req.motivo.strip()}"
+        info = _planilha().gravar_dre_manual(mud, detalhe=detalhe)
+        return {"detalhe": detalhe, "alterados": len(mud), "backup": str(info["backup"])}
+
+    return _gravando(fazer)
+
+
+@app.get("/api/dre")
+def dre_ler():
+    """DRE completa: grupos, contas e linhas de resultado, mês a mês, com o orçado (mesma regra da aba DRE)."""
+    return dre.completa(_conteudo())
+
+
+@app.post("/api/relatorio/planilha/abrir")
+def relatorio_planilha():
+    """A "Hoth – Fechamento Financeiro" gerada da fonte atual, só com valores (para reunião e contador). Como na DRE:
+    a janela do app não baixa arquivos, então grava em Downloads (ou Documentos) e abre no Excel deste PC."""
+    from ..banco.planilha_gerada import gerar_xlsx
+    cont = _conteudo()
+    pasta = next((p for p in (Path.home() / "Downloads", Path.home() / "Documents") if p.exists()), Path.home())
+    destino = pasta / f"Hoth - Fechamento Financeiro {cont.estrutura.ano} (gerada {dt.datetime.now():%Y-%m-%d %H%M}).xlsx"
+    gerar_xlsx(cont, destino)
+    try:
+        os.startfile(destino)  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        pass
+    return {"detalhe": f"Planilha gerada: {destino.name}", "arquivo": str(destino)}
+
+
+@app.get("/api/dre/detalhe")
+def dre_detalhe(conta: str, meses: str):
+    """Lançamentos, valores da DRE Manual e ajustes que formam o valor da conta nos meses pedidos."""
+    try:
+        return dre.detalhe(_conteudo(), conta, _meses(meses))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/dre/excel")
+def dre_excel(de: int = 1, ate: int = 12):
+    if not 1 <= de <= ate <= 12:
+        raise HTTPException(400, "Período inválido.")
+    nome = f"DRE Gerencial {de:02d}-{ate:02d} {dt.date.today():%Y-%m-%d}.xlsx"
+    return Response(dre.exportar(_conteudo(), de, ate), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nome)}"})
+
+
+class ExportarDre(BaseModel):
+    de: int
+    ate: int
+
+
+@app.post("/api/dre/excel/abrir")
+def dre_excel_abrir(req: ExportarDre):
+    """Na janela do app não há download: grava o .xlsx em Downloads (ou Documentos) e abre no Excel deste PC."""
+    if not 1 <= req.de <= req.ate <= 12:
+        raise HTTPException(400, "Período inválido.")
+    pasta = next((p for p in (Path.home() / "Downloads", Path.home() / "Documents") if p.exists()), Path.home())
+    destino = pasta / f"DRE Gerencial {req.de:02d}-{req.ate:02d} {dt.datetime.now():%Y-%m-%d %H%M}.xlsx"
+    destino.write_bytes(dre.exportar(_conteudo(), req.de, req.ate))
+    try:
+        os.startfile(destino)  # type: ignore[attr-defined]  (só existe no Windows)
+    except (AttributeError, OSError):
+        pass
+    return {"detalhe": f"DRE exportada: {destino.name}", "arquivo": str(destino)}
+
+
+@app.get("/api/pendencias")
+def pendencias():
+    """Quantidade e valor de cada situação do contas a pagar, e as linhas de malote com boleto sugerido."""
+    carteira, resultado, *_ = _contas_pagar()
+    situacoes = {}
+    for t in carteira.titulos:
+        s = resultado.get(t["id"], {}).get("situacao", "")
+        r = situacoes.setdefault(s, {"situacao": s, "texto": SITUACOES.get(s, s), "quantidade": 0, "valor": 0.0})
+        r["quantidade"] += 1
+        r["valor"] = round(r["valor"] + float(t["valor"] or 0), 2)
+    return {"situacoes": list(situacoes.values()), "para_ligar": len(sugestoes_malote(carteira))}
+
+
+# ---------------------------------------------------------------- desempenho por setor (Curva ABC do RET)
+_setor_sessoes: dict[str, dict] = {}
+
+
+def _arquivo_setores() -> setores.ArquivoSetores:
+    cfg = config.carregar()
+    return setores.ArquivoSetores(Path(cfg.get("pasta_setores") or Path(cfg["planilha"]).parent / "Setores"))
+
+
+@app.post("/api/setores/previa")
+async def setores_previa(periodo: str = Form(...), geral: UploadFile = File(...), acougue: UploadFile = File(...),
+                         hortifruti: UploadFile = File(...), padaria: UploadFile = File(...)):
+    """Os 4 relatórios Curva ABC do mesmo mês -> conferência completa. Nada é gravado aqui."""
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", periodo):
+        raise HTTPException(400, "Escolha o mês do relatório.")
+    arquivos, lidos = {}, {}
+    try:
+        for papel, up in (("geral", geral), ("acougue", acougue), ("hortifruti", hortifruti), ("padaria", padaria)):
+            conteudo = await up.read()
+            arquivos[papel] = (up.filename or f"{papel}.xls", conteudo)
+            lidos[papel] = setores.ler_curva(conteudo, up.filename or papel)
+        resultado = setores.processar(lidos, periodo)
+    except setores.ErroSetores as e:
+        raise HTTPException(400, str(e))
+    token = secrets.token_urlsafe(12)
+    _setor_sessoes.clear()   # uma prévia por vez: são arquivos grandes
+    _setor_sessoes[token] = {"resultado": resultado, "arquivos": arquivos}
+    existente = _arquivo_setores().ler(periodo)
+    return {"token": token, "ja_existe": existente is not None,
+            **{k: resultado[k] for k in ("periodo", "estado", "bloqueios", "fontes", "total", "indicadores", "conciliacao",
+                                         "divergencias", "lucro_x_venda_menos_cmv", "abc_diferente_do_controle", "alertas")}}
+
+
+class GravarSetores(BaseModel):
+    token: str
+    substituir: bool = False
+
+
+@app.post("/api/setores/gravar")
+def setores_gravar(req: GravarSetores):
+    s = _setor_sessoes.get(req.token)
+    if not s:
+        raise HTTPException(400, "A prévia expirou. Envie os arquivos de novo.")
+    try:
+        destino = _arquivo_setores().gravar(s["resultado"], s["arquivos"], substituir=req.substituir)
+    except setores.ErroSetores as e:
+        raise HTTPException(400, str(e))
+    except OSError as e:
+        raise HTTPException(400, f"Não consegui gravar na pasta Setores: {e}")
+    _setor_sessoes.pop(req.token, None)
+    return {"detalhe": f"{s['resultado']['periodo']} gravado: {len(s['resultado']['produtos'])} produtos", "pasta": str(destino)}
+
+
+@app.get("/api/setores")
+def setores_lista():
+    return {"pasta": str(_arquivo_setores().pasta), "periodos": _arquivo_setores().periodos()}
+
+
+@app.get("/api/setores/produto/{codigo}")
+def setores_produto(codigo: str):
+    """Histórico de um produto em todos os meses importados (mesmo código; só leitura dos resultado.json)."""
+    return {"codigo": codigo, "historico": setores.historico_produto(_arquivo_setores(), codigo)}
+
+
+@app.get("/api/setores/{periodo}")
+def setores_periodo(periodo: str):
+    arq = _arquivo_setores()
+    atual = arq.ler(periodo)
+    if not atual:
+        raise HTTPException(404, f"{periodo} não foi importado.")
+    ano, mes = map(int, periodo.split("-"))
+    anterior = arq.ler(f"{ano - (mes == 1)}-{12 if mes == 1 else mes - 1:02d}")
+    return {**atual, "comparacao": setores.comparar(atual, anterior)}
+
+
+class Preferencias(BaseModel):
+    tema: str
+
+
+def _arquivo_preferencias() -> Path:
+    return DADOS / "preferencias.json"
+
+
+@app.get("/api/preferencias")
+def preferencias_ler():
+    try:
+        return json.loads(_arquivo_preferencias().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"tema": "escuro"}
+
+
+@app.post("/api/preferencias")
+def preferencias_gravar(req: Preferencias):
+    if req.tema not in ("escuro", "claro"):
+        raise HTTPException(400, "Tema inválido.")
+    _arquivo_preferencias().parent.mkdir(parents=True, exist_ok=True)
+    _arquivo_preferencias().write_text(json.dumps({"tema": req.tema}), encoding="utf-8")
+    return {"tema": req.tema}
 
 
 @app.get("/api/cp/categorias")
@@ -668,7 +1548,7 @@ def cp_categorias():
     lista = sorted(forn.values(), key=lambda f: (f["origem"] == "voce", -f["em_aberto"], f["fornecedor"]))
     return {"categorias": carteira.nomes_categorias(), "fornecedores": lista,
             "pendentes": sum(1 for f in lista if not f["categoria"]),
-            "da_versao_base": sum(1 for f in lista if f["origem"] == "base")}
+            "da_versao_loja": sum(1 for f in lista if f["origem"] == "exemplo")}
 
 
 class ItemCategoria(BaseModel):
@@ -782,8 +1662,7 @@ def aprendizado(busca: str = "", banco: str = "", sentido: str = ""):
     """O que o classificador aprendeu: cada descrição já classificada (por banco e sentido), a conta mais usada e a
     consistência; e as regras fixas (por fornecedor e por descrição) que valem antes do aprendizado."""
     cont = _conteudo()
-    regras_arq = arquivo_regras_fixas(_planilha().caminho)
-    bruto = json.loads(regras_arq.read_text(encoding="utf-8")) if regras_arq.exists() else {}
+    bruto = fonte_dados.regras_fixas_brutas()
     regras = [{"tipo": "descricao" if k.startswith("desc:") else "fornecedor", "chave": k,
                "nome": r.get("descricao") or r.get("fornecedor") or "", "conta": r.get("conta", "")}
               for k, r in sorted(bruto.items())]
@@ -809,7 +1688,7 @@ def aprendizado(busca: str = "", banco: str = "", sentido: str = ""):
                       "vezes": total, "conta": conta, "consistencia": round(n / total, 2),
                       "outras": [{"conta": c, "vezes": q} for c, q in g["contas"].most_common()[1:4]], "regra": regra})
     saida.sort(key=lambda x: (x["consistencia"] >= 0.95, -x["vezes"]))   # divididas primeiro (são as que pedem decisão)
-    return {"regras": regras, "aprendidos": saida[:300], "total": len(saida), "arquivo_regras": str(regras_arq)}
+    return {"regras": regras, "aprendidos": saida[:300], "total": len(saida), "arquivo_regras": _origem_regras()}
 
 
 class RegraReq(BaseModel):
@@ -834,7 +1713,7 @@ def aprendizado_regra(req: RegraReq):
             if chave(conta) not in validas:
                 raise ValueError(f"Conta não existe no Plano de Contas: {conta}")
             conta = validas[chave(conta)]
-        salvar_regra_fixa(_planilha().caminho, k, req.nome or req.chave, conta)
+        fonte_dados.salvar_regra(k, req.nome or req.chave, conta)
         texto = "removida" if conta is None else ("sempre revisar" if conta == "" else f"sempre {conta}")
         return {"detalhe": f"Regra {texto}: {req.nome or req.chave}"}
 
@@ -923,7 +1802,7 @@ def _previa_fatura(caminho: Path, agrupar: bool):
         raise HTTPException(400, f"A fatura de vencimento {f['vencimento']:%d/%m/%Y} já foi aberta.")
     debitos = achar_debito(f, cont.lancamentos, carteira.debitos_abertos())
     itens = agrupar_itens(f["itens"]) if agrupar else [dict(x) for x in f["itens"]]
-    clf = Classificador(cont.lancamentos, None, carregar_regras_fixas(_planilha().caminho))
+    clf = Classificador(cont.lancamentos, None, fonte_dados.regras_fixas())
     classificar_itens(itens, cont.lancamentos, clf)
     lancs = itens_como_lancamentos(itens, debitos[0]) if len(debitos) == 1 else []
     for x, l in zip(itens, lancs):
@@ -1047,18 +1926,175 @@ def fatura_desfazer(req: Desfazer):
 # --------------------------------------------------------------- lançamentos
 @app.get("/api/lancamentos")
 def lancamentos(busca: str = "", banco: str = "", mes: int = 0, conta: str = "", pendentes: bool = False,
-                pagina: int = 1, por_pagina: int = 100):
+                de: dt.date | None = None, ate: dt.date | None = None, vmin: float | None = None, vmax: float | None = None,
+                tipo: str = "", origem: str = "", ordem: str = "data", desc: bool = True, pagina: int = 1, por_pagina: int = 100):
+    """Consulta: texto (descrição, observação, documento, referência, conta, valor), banco, mês ou período por data,
+    faixa de valor (pelo tamanho, sem sinal), entrada/saída, origem. Devolve também os totais do filtro."""
     lanc = _conteudo().lancamentos
     termos = chave(busca).split()
-    sel = [l for l in lanc
-           if (not banco or l["banco"] == banco) and (not mes or (l["data"] and l["data"].month == mes))
-           and (not conta or l["conta"] == conta) and (not pendentes or not l["conta"])
-           and all(t in chave(f"{l['descricao']} {l['observacao']} {l['conta']} {l['valor']:.2f}") for t in termos)]
-    sel.sort(key=lambda l: (l["data"] or dt.date.min), reverse=True)
+    org = chave(origem)
+
+    def passa(l):
+        d, v = l["data"], float(l["valor"] or 0)
+        return ((not banco or l["banco"] == banco) and (not mes or (d and d.month == mes))
+                and (not de or (d and d >= de)) and (not ate or (d and d <= ate))
+                and (vmin is None or abs(v) >= vmin) and (vmax is None or abs(v) <= vmax)
+                and (tipo != "entrada" or v > 0) and (tipo != "saida" or v < 0)
+                and (not conta or l["conta"] == conta) and (not pendentes or not l["conta"])
+                and (not org or org in chave(l.get("origem") or ""))
+                and all(t in chave(f"{l['descricao']} {l['observacao']} {l.get('documento') or ''} {l.get('referencia') or ''} "
+                                   f"{l['conta']} {abs(v):.2f} {dinheiro_br(abs(v))}") for t in termos))
+    sel = [l for l in lanc if passa(l)]
+    chaves = {"valor": lambda l: abs(float(l["valor"] or 0)), "banco": lambda l: l["banco"] or "",
+              "conta": lambda l: l["conta"] or "", "descricao": lambda l: l["descricao"] or ""}
+    sel.sort(key=chaves.get(ordem, lambda l: (l["data"] or dt.date.min)), reverse=desc)
     ini = (max(pagina, 1) - 1) * por_pagina
-    return {"total": len(sel), "soma": round(sum(l["valor"] for l in sel), 2),
-            "itens": [{k: l[k] for k in ("id", "banco", "data", "descricao", "valor", "conta", "grupo", "origem",
-                                          "observacao")} for l in sel[ini:ini + por_pagina]]}
+    entradas = sum(l["valor"] for l in sel if l["valor"] > 0)
+    saidas = sum(l["valor"] for l in sel if l["valor"] < 0)
+    origens = sorted({(l.get("origem") or "").split(":")[0].split(" em ")[0].strip() for l in lanc} - {""})
+    campos = ("id", "banco", "data", "descricao", "documento", "valor", "conta", "codigo", "grupo", "origem", "referencia",
+              "observacao", "importado_em")
+    return {"total": len(sel), "soma": round(entradas + saidas, 2), "entradas": round(entradas, 2), "saidas": round(saidas, 2),
+            "origens": origens, "editavel_banco": colagem.BANCO,
+            "itens": [{k: l.get(k) for k in campos} for l in sel[ini:ini + por_pagina]]}
+
+
+def dinheiro_br(v: float) -> str:
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+class EdicaoLancamento(BaseModel):
+    id: str = ""
+    data: dt.date | None = None
+    descricao: str | None = None
+    valor: float | None = None
+    conta: str | None = None
+    observacao: str | None = None
+    motivo: str = ""
+    confirmar: bool = False     # confirma mês fechado / possível duplicado
+
+
+def _lanc_caixa(cont, id_: str) -> dict:
+    l = next((x for x in cont.lancamentos if x["id"] == id_), None)
+    if not l:
+        raise HTTPException(404, "Lançamento não encontrado (a planilha mudou?). Atualize a tela.")
+    if l["banco"] != colagem.BANCO:
+        raise HTTPException(400, f"Só lançamentos do {colagem.BANCO} podem ser alterados aqui; os de banco vêm do extrato.")
+    return l
+
+
+def _exigir(req: EdicaoLancamento, cont, datas: list):
+    if len(req.motivo.strip()) < 3:
+        raise HTTPException(400, "Escreva o motivo da alteração (fica no histórico).")
+    fechados = [d for d in datas if d and d.year == cont.estrutura.ano and d.month <= cont.meses_fechados]
+    if fechados and not req.confirmar:
+        raise HTTPException(409, f"{fechados[0]:%m/%Y} já está fechado. Confirme para alterar mesmo assim.")
+
+
+def _txt(v):
+    if isinstance(v, dt.date):
+        return f"{v:%d/%m/%Y}"
+    if isinstance(v, (int, float)):
+        return dinheiro_br(v)
+    return f'"{v}"' if v else "(vazio)"
+
+
+@app.post("/api/lancamentos/editar")
+def lancamento_editar(req: EdicaoLancamento):
+    def fazer():
+        cont = fonte_dados.ler_conteudo()   # leitura fresca
+        l = _lanc_caixa(cont, req.id)
+        validas = {chave(c.nome): c.nome for c in cont.estrutura.contas}
+        novo = {k: v for k, v in req.model_dump(include={"data", "descricao", "valor", "conta", "observacao"}).items() if v is not None}
+        if "conta" in novo:
+            if novo["conta"] and chave(novo["conta"]) not in validas:
+                raise ValueError(f"Conta não existe: {novo['conta']}")
+            novo["conta"] = validas.get(chave(novo["conta"]), "")
+        if "valor" in novo and not novo["valor"]:
+            raise ValueError("O valor não pode ser zero (para tirar o lançamento, use Excluir).")
+        mud = {k: v for k, v in novo.items() if (l.get(k) or "") != (v or "") and not (k == "valor" and abs(float(l[k] or 0) - v) < 0.005)}
+        if not mud:
+            raise ValueError("Nada mudou.")
+        _exigir(req, cont, [l["data"], mud.get("data")])
+        detalhe = (f"{colagem.BANCO} {l['data']:%d/%m/%Y} \"{l['descricao']}\" (ID {l['id']}): "
+                   + "; ".join(f"{k} {_txt(l.get(k))} → {_txt(v)}" for k, v in mud.items()) + f" · motivo: {req.motivo.strip()}")
+        info = _planilha().editar_lancamento(l["id"], mud, origem=f"Editado no app em {dt.date.today():%d/%m/%Y}",
+                                             acao="Edição de lançamento", detalhe=detalhe)
+        return {"detalhe": detalhe, "backup": str(info["backup"])}
+
+    return _gravando(fazer)
+
+
+class Comentario(BaseModel):
+    id: str
+    observacao: str = ""
+
+
+def detalhe_comentario(l: dict, nova: str) -> str:
+    """Linha da Auditoria de um comentário: qual lançamento e o texto antes → depois."""
+    return (f"{l['banco']} {l['data']:%d/%m/%Y} \"{l['descricao']}\" (ID {l['id']}): observação "
+            f"{_txt(l.get('observacao') or '')} → {_txt(nova)}")
+
+
+@app.post("/api/lancamentos/comentar")
+def lancamento_comentar(req: Comentario):
+    """Comentário (coluna Observação) em qualquer lançamento, inclusive de banco. Só a observação muda: valor, data,
+    conta e origem ficam como vieram do extrato. Não pede mês aberto, porque não altera valor."""
+    def fazer():
+        cont = fonte_dados.ler_conteudo()
+        l = next((x for x in cont.lancamentos if x["id"] == req.id), None)
+        if not l:
+            raise HTTPException(404, "Lançamento não encontrado (a planilha mudou?). Atualize a tela.")
+        nova = req.observacao.strip()
+        if nova == (l.get("observacao") or "").strip():
+            raise ValueError("Nada mudou.")
+        detalhe = detalhe_comentario(l, nova)
+        info = _planilha().editar_lancamento(l["id"], {"observacao": nova}, origem=l.get("origem") or None,
+                                             acao="Comentário em lançamento", detalhe=detalhe)
+        return {"detalhe": detalhe, "backup": str(info["backup"])}
+
+    return _gravando(fazer)
+
+
+@app.post("/api/lancamentos/excluir")
+def lancamento_excluir(req: EdicaoLancamento):
+    def fazer():
+        cont = fonte_dados.ler_conteudo()
+        l = _lanc_caixa(cont, req.id)
+        _exigir(req, cont, [l["data"]])
+        detalhe = (f"{colagem.BANCO} {l['data']:%d/%m/%Y} \"{l['descricao']}\" {_txt(l['valor'])} conta {_txt(l['conta'])} "
+                   f"(ID {l['id']}) excluído · motivo: {req.motivo.strip()}")
+        info = _planilha().substituir_lancamentos([l["id"]], [], acao="Exclusão de lançamento", detalhe=detalhe)
+        return {"detalhe": detalhe, "backup": str(info["backup"])}
+
+    return _gravando(fazer)
+
+
+@app.post("/api/lancamentos/incluir")
+def lancamento_incluir(req: EdicaoLancamento):
+    def fazer():
+        cont = fonte_dados.ler_conteudo()
+        if not req.data or not (req.descricao or "").strip() or not req.valor:
+            raise ValueError("Preencha data, descrição e valor (entrada positiva, saída negativa).")
+        validas = {chave(c.nome): c.nome for c in cont.estrutura.contas}
+        if req.conta and chave(req.conta) not in validas:
+            raise ValueError(f"Conta não existe: {req.conta}")
+        _exigir(req, cont, [req.data])
+        iguais = [x for x in cont.lancamentos if x["banco"] == colagem.BANCO and x["data"] == req.data
+                  and abs(float(x["valor"] or 0) - req.valor) < 0.005]
+        if iguais and not req.confirmar:
+            raise HTTPException(409, f"Já existe no {colagem.BANCO} um lançamento de {_txt(req.valor)} em {req.data:%d/%m/%Y} "
+                                     f"(\"{iguais[0]['descricao']}\"). Confirme se não é duplicado.")
+        novo = {"id": f"MAN{dt.datetime.now():%Y%m%d%H%M%S}{secrets.token_hex(2).upper()}", "banco": colagem.BANCO,
+                "data": req.data, "descricao": req.descricao.strip(), "documento": "", "valor": round(req.valor, 2),
+                "conta": validas.get(chave(req.conta or ""), ""), "origem": f"Lançado no app em {dt.date.today():%d/%m/%Y}",
+                "referencia": "Lançamento manual", "observacao": (req.observacao or "").strip()}
+        detalhe = (f"{colagem.BANCO} {req.data:%d/%m/%Y} \"{novo['descricao']}\" {_txt(novo['valor'])} conta {_txt(novo['conta'])} "
+                   f"incluído · motivo: {req.motivo.strip()}")
+        info = _planilha().gravar_lancamentos([novo], acao="Lançamento manual", detalhe=detalhe, arquivo="")
+        return {"detalhe": detalhe, "id": novo["id"], "backup": str(info["backup"])}
+
+    return _gravando(fazer)
 
 
 class Reclassificar(BaseModel):
@@ -1143,7 +2179,7 @@ def plano_aplicar():
         raise HTTPException(400, "Não há alterações para aplicar")
 
     def fazer():
-        cont = ler(_planilha().caminho)
+        cont = fonte_dados.ler_conteudo()
         ed = editor_com_rascunho(cont.estrutura, _uso(cont), ops)
         cont.estrutura = ed.est
         aplicar_renomeacoes(cont, ed.renomeacoes)
@@ -1178,6 +2214,20 @@ def restaurar(req: Restaurar):
     return _gravando(lambda: {"backup": str(pl.restaurar(alvo))})
 
 
+@app.get("/api/historico")
+def historico_log(de: str | None = None, ate: str | None = None, acao: str | None = None, usuario: str | None = None,
+                  busca: str | None = None, conta: str | None = None, pagina: int = 1):
+    """Log detalhado (Configurações → Histórico): no banco, o histórico antes → depois + a Auditoria antiga da planilha;
+    com a planilha como fonte, a aba Auditoria."""
+    from ..banco import historico as hist
+    filtros = dict(de=de, ate=ate, acao=acao or None, usuario=usuario or None, busca=(busca or "").strip() or None,
+                   conta=(conta or "").strip() or None, pagina=pagina)
+    f = _planilha()
+    if fonte_dados.e_banco(f):
+        return hist.listar(f.caminho, **filtros)
+    return hist.listar_auditoria(_conteudo().auditoria, **filtros)
+
+
 # --------------------------------------------------------------- frontend
 if ESTATICO.exists():
     app.mount("/assets", StaticFiles(directory=ESTATICO / "assets"), name="assets")
@@ -1188,3 +2238,4 @@ if ESTATICO.exists():
         if caminho and arquivo.is_file():
             return FileResponse(arquivo)
         return FileResponse(ESTATICO / "index.html")
+

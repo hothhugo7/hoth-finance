@@ -26,7 +26,7 @@ from .leitores import ler_extrato
 from .texto import chave
 
 COLUNAS = ["id", "banco", "data", "ano", "mes", "descricao", "documento", "valor", "conta"]
-PASTA_COMPROVANTES = r"\\servidor\financeiro\FECHAMENTO FINANCEIRO\Comprovantes de pagamento Santander"
+PASTA_COMPROVANTES = r"\\\\servidor\\financeiro\Comprovantes"
 COL_CONTA = "Conta (confirme ou corrija)"
 
 
@@ -98,11 +98,14 @@ def debitos_de_faturas_abertas() -> set[str]:
 
 def previa(extrato, planilha, pasta_comprovantes=PASTA_COMPROVANTES) -> dict:
     lido = ler_extrato(extrato)
-    historico = carregar_lancamentos(planilha)
+    if hasattr(planilha, "carregar_regras_fixas"):   # fonte = banco: histórico e regras vêm do banco
+        historico, regras = planilha.ler()[0].lancamentos, planilha.carregar_regras_fixas()
+    else:
+        historico, regras = carregar_lancamentos(planilha), carregar_regras_fixas(planilha)
     ids = {l["id"] for l in historico} | debitos_de_faturas_abertas()
     novos = [l for l in lido["lancamentos"] if l["id"] not in ids]
     comprovantes, nao_lidos = ler_pasta(pasta_comprovantes) if lido["banco"] == "Santander" else ([], [])
-    clf = Classificador(historico, titulos_identificados(historico, comprovantes), carregar_regras_fixas(planilha))
+    clf = Classificador(historico, titulos_identificados(historico, comprovantes), regras)
     casados = casar(novos, comprovantes)
     for l in novos:
         c = casados.get(l["id"], {})
@@ -209,7 +212,7 @@ def importar_escolhas(extrato, sha_previa: str, escolhas: dict, planilha: Planil
     """`escolhas` = {id do lançamento: conta escolhida ("" = sem classificação)}."""
     if sha256(extrato) != sha_previa:
         raise ValueError("O extrato mudou depois da prévia. Gere a prévia de novo.")
-    p = previa(extrato, planilha.caminho, pasta_comprovantes)
+    p = previa(extrato, planilha if hasattr(planilha, "carregar_regras_fixas") else planilha.caminho, pasta_comprovantes)
     validas = {chave(c): c for c in planilha.contas()}
     invalidas = sorted({c for c in escolhas.values() if c and chave(c) not in validas})
     if invalidas:
