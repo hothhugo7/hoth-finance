@@ -2,7 +2,7 @@
 usuários fictícios, algumas alterações no histórico e um mês fechado.
 
     .venv\\Scripts\\python.exe scripts\\gerar_demo.py          (a planilha fictícia, se ainda não existir)
-    .venv\\Scripts\\python.exe scripts\\gerar_demo_banco.py <senha de demonstração>
+    .venv\\Scripts\\python.exe scripts\\gerar_demo_banco.py <senha de demonstração> [foto do administrador .jpg]
 
 Grava Demo/hoth_demo_banco.json para abrir o app nesse banco:
     .venv\\Scripts\\python.exe -m hoth.web.servidor --config Demo\\hoth_demo_banco.json
@@ -18,7 +18,10 @@ DEMO = RAIZ / "Demo"
 PLANILHA = DEMO / "Fechamento Financeiro Exemplo 2026.xlsx"
 
 
-def main(senha: str):
+ADMIN = "Hugo Hoth"
+
+
+def main(senha: str, foto: Path | None = None):
     banco = DEMO / "Hoth.db"
     for f in (banco, DEMO / "Hoth.bkp.db"):
         f.unlink(missing_ok=True)
@@ -33,10 +36,12 @@ def main(senha: str):
     from hoth.web import api
 
     gerar(PLANILHA, banco)
-    acesso.criar_usuario(banco, "Ana Ribeiro", senha, "admin", por=None)
-    acesso.criar_usuario(banco, "Carlos Lima", senha + "-consulta", "consulta", por="Ana Ribeiro")
+    acesso.criar_usuario(banco, ADMIN, senha, "admin", por=None)
+    acesso.criar_usuario(banco, "Carlos Lima", senha + "-consulta", "consulta", por=ADMIN)
+    if foto:
+        acesso.definir_foto(banco, ADMIN, Path(foto).read_bytes(), por=ADMIN)
     c = TestClient(api.app)
-    assert c.post("/api/sessao/entrar", json={"nome": "Ana Ribeiro", "senha": senha}).status_code == 200
+    assert c.post("/api/sessao/entrar", json={"nome": ADMIN, "senha": senha}).status_code == 200
 
     itens = c.get("/api/lancamentos?por_pagina=200&pagina=1").json()["itens"]
     alvo = [l for l in itens if l.get("conta")][:6]
@@ -54,4 +59,4 @@ def main(senha: str):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit("informe a senha de demonstração")
-    main(sys.argv[1])
+    main(sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None)
