@@ -1,3 +1,4 @@
+import { FolhaImpressao } from "../components/FolhaImpressao";
 import { Fragment } from "react";
 import { dinheiro, Dre, LinhaDre, MESES_CURTOS, MESES_NOMES, percentual } from "../api";
 import { zeradosAnomalos } from "../relatorio";
@@ -35,7 +36,10 @@ export function RelatorioDre({ d, meses, anteriores, modo, nivel = "analitico" }
   // no comparado, o zero de uma conta que costuma ter valor ganha a marca "○" (conferência: ex. ACIL zerada no mês)
   let zerados = 0;
   const marcar = (v: number[]) => { const z = modo === "mensal" ? zeradosAnomalos(v, meses) : new Set<number>(); zerados += z.size; return z; };
-  const celulasMes = (v: number[]) => { const z = marcar(v); return meses.map((m) => (z.has(m) ? <td key={m} className="ri-zerado">○ 0,00</td> : <td key={m}>{valor(v[m - 1])}</td>)); };
+  // % do faturamento DO MÊS, discreto ao lado do valor (a coluna % FAT. continua sendo a do período inteiro)
+  const pctMes = (v: number, m: number) => { const fm = fat([m]); return fm && Math.abs(v) >= 0.005 ? `${v / fm <= -0.0005 ? "−" : ""}${percentual(Math.abs(v / fm))}` : ""; };
+  const celMes = (v: number, m: number) => <>{valor(v)}{pctMes(v, m) && <small className="ri-pct">{pctMes(v, m)}</small>}</>;
+  const celulasMes = (v: number[]) => { const z = marcar(v); return meses.map((m) => (z.has(m) ? <td key={m} className="ri-zerado">○ 0,00</td> : <td key={m}>{celMes(v[m - 1], m)}</td>)); };
   const linhaMensal = (v: number[]) => <>{celulasMes(v)}<td>{valor(soma(v, meses))}</td><td>{pct(soma(v, meses))}</td></>;
   const celulas = (v: number[], orc: number[] | null) => modo === "mensal"
     ? [...meses.map((m) => valor(v[m - 1])), valor(soma(v, meses)), pct(soma(v, meses))]
@@ -43,7 +47,7 @@ export function RelatorioDre({ d, meses, anteriores, modo, nivel = "analitico" }
       orc && soma(orc, meses) ? valor(soma(orc, meses)) : "–", orc && soma(orc, meses) ? varPct(soma(v, meses), soma(orc, meses)) : "–"];
 
   return (
-    <div className={`relatorio-impressao ${meses.length > 6 && modo === "mensal" ? "ri-denso" : ""}`}>
+    <div className={`relatorio-impressao ${meses.length > 6 && modo === "mensal" ? "ri-denso" : ""}`}><FolhaImpressao>
       <header className="ri-cab">
         <MarcaImpressao />
         <div className="ri-titulo">
@@ -67,10 +71,10 @@ export function RelatorioDre({ d, meses, anteriores, modo, nivel = "analitico" }
         <thead><tr><th>CONTA</th>{colunas.map((c) => <th key={c}>{c}</th>)}</tr></thead>
         <tbody>
           {d.linhas.map((l, i) => l.tipo === "resultado" ? (
-            <tr key={`r${i}`} className="ri-resultado"><td>{nomeLinha(l.nome)}</td>{modo === "mensal" ? <>{meses.map((m) => <td key={m}>{valor(l.valores[m - 1])}</td>)}<td>{valor(soma(l.valores, meses))}</td><td>{pct(soma(l.valores, meses))}</td></> : celulas(l.valores, null).map((c, j) => <td key={j}>{c}</td>)}</tr>
+            <tr key={`r${i}`} className="ri-resultado"><td>{nomeLinha(l.nome)}</td>{modo === "mensal" ? <>{meses.map((m) => <td key={m}>{celMes(l.valores[m - 1], m)}</td>)}<td>{valor(soma(l.valores, meses))}</td><td>{pct(soma(l.valores, meses))}</td></> : celulas(l.valores, null).map((c, j) => <td key={j}>{c}</td>)}</tr>
           ) : (
             <Fragment key={l.codigo}>
-              <tr className="ri-grupo"><td>{l.codigo} · {nomeLinha(l.nome)}</td>{modo === "mensal" && nivel === "sintetico" ? linhaMensal(l.valores) : celulas(l.valores, l.orcado).map((c, j) => <td key={j}>{c}</td>)}</tr>
+              <tr className="ri-grupo"><td>{l.codigo} · {nomeLinha(l.nome)}</td>{modo === "mensal" ? linhaMensal(l.valores) : celulas(l.valores, l.orcado).map((c, j) => <td key={j}>{c}</td>)}</tr>
               {nivel === "analitico" && l.contas.filter((c) => meses.some((m) => Math.abs(c.valores[m - 1]) >= 0.005 || Math.abs(c.orcado[m - 1]) >= 0.005)).map((c) => (
                 <tr key={c.codigo} className="ri-conta"><td><span>{c.codigo}</span> {c.conta}{c.origem === "manual" ? " ¹" : ""}</td>
                   {modo === "mensal" ? linhaMensal(c.valores) : celulas(c.valores, c.orcado).map((x, j) => <td key={j}>{x}</td>)}</tr>
@@ -80,9 +84,9 @@ export function RelatorioDre({ d, meses, anteriores, modo, nivel = "analitico" }
         </tbody>
       </table>
       <footer className="ri-rodape">
-        <span>Valores com o sinal da DRE (despesa negativa). % FAT. sobre o faturamento bruto do período.{temAnt ? " Variação de despesa pelo tamanho do gasto (+ = gastou mais)." : ""} ¹ valor de competência digitado na aba DRE Manual.{zerados > 0 ? " ○ zerado num mês em que a conta costuma ter valor (conferir)." : ""}</span>
         <span>Hoth Finance · Hoth Solutions</span>
       </footer>
+    </FolhaImpressao>
     </div>
   );
 }

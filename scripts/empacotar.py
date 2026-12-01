@@ -131,11 +131,12 @@ def main():
         shutil.copy2(f, inst / f.name)
     (inst / "LEIA-ME.txt").write_text(LEIA_ME_INSTALADOR, encoding="utf-8")
     planilha = Path(config.carregar()["planilha"])
-    (inst / "Planilha").mkdir()
-    shutil.copy2(planilha, inst / "Planilha" / planilha.name)
-    regras = arquivo_regras_fixas(planilha)  # acompanham a planilha (ficam ao lado dela)
-    if regras.exists():
-        shutil.copy2(regras, inst / "Planilha" / regras.name)
+    if planilha.exists():   # com a fonte no banco de dados a planilha antiga fica arquivada: o instalador vai sem ela
+        (inst / "Planilha").mkdir()
+        shutil.copy2(planilha, inst / "Planilha" / planilha.name)
+        regras = arquivo_regras_fixas(planilha)  # acompanham a planilha (ficam ao lado dela)
+        if regras.exists():
+            shutil.copy2(regras, inst / "Planilha" / regras.name)
     shutil.copy2(pacote / "VERSAO.txt", inst / "VERSAO.txt")
     sufixo = f" - {a.marcador}" if a.marcador else ""
     zip_base = RAIZ / "Pacote" / f"{NOME} - Instalador {dt.date.today():%Y-%m-%d}{sufixo}"

@@ -1,3 +1,4 @@
+import { FolhaImpressao } from "../components/FolhaImpressao";
 import { CircleCheck, CircleX, FileCheck2, Printer } from "lucide-react";
 import { RelatorioValidacao as Relatorio, ResumoRelatorio } from "../api";
 import { MarcaImpressao } from "../components/MarcaImpressao";
@@ -56,7 +57,7 @@ export function RelatorioAberto({ r }: { r: Relatorio }) {
         ))}
       </div>
 
-      <div className="relatorio-impressao rv">
+      <div className="relatorio-impressao rv"><FolhaImpressao>
         <header className="ri-cab">
           <MarcaImpressao />
           <div className="ri-titulo"><h1>Relatório de validação da migração para o banco de dados</h1>
@@ -76,7 +77,7 @@ export function RelatorioAberto({ r }: { r: Relatorio }) {
           </table>
         ))}
         <p className="rv-assinatura">Conferido e aprovado por: ______________________________ &nbsp; Data: ____/____/______</p>
-      </div>
+      </FolhaImpressao></div>
     </>
   );
 }

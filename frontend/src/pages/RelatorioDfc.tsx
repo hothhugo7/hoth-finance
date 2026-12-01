@@ -1,3 +1,4 @@
+import { FolhaImpressao } from "../components/FolhaImpressao";
 import { Fragment } from "react";
 import { Dfc, dinheiro, MESES_CURTOS, MESES_NOMES, percentual } from "../api";
 import { MarcaImpressao } from "../components/MarcaImpressao";
@@ -67,7 +68,7 @@ export function RelatorioDfc({ d, meses, anteriores, modo, nivel }: { d: Dfc; me
   );
 
   return (
-    <div className={`relatorio-impressao ${meses.length > 6 && modo === "mensal" ? "ri-denso" : ""}`}>
+    <div className={`relatorio-impressao ${meses.length > 6 && modo === "mensal" ? "ri-denso" : ""}`}><FolhaImpressao>
       <header className="ri-cab">
         <MarcaImpressao />
         <div className="ri-titulo">
@@ -89,9 +90,9 @@ export function RelatorioDfc({ d, meses, anteriores, modo, nivel }: { d: Dfc; me
         {corpo}
       </table>
       <footer className="ri-rodape">
-        <span>Entrada positiva, saída negativa, pela data do pagamento (mesma conta da aba DFC). % ENTR. sobre as entradas do período. Subtotais somam os grupos acima; a variação do saldo é o total da DFC.{zerados > 0 ? " ○ zerado num mês em que a conta costuma ter valor (conferir)." : ""}</span>
         <span>Hoth Finance · Hoth Solutions</span>
       </footer>
+    </FolhaImpressao>
     </div>
   );
 }
