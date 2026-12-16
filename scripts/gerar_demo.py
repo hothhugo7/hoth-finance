@@ -27,15 +27,16 @@ from hoth.titulos import NOME_ARQUIVO, ArquivoTitulos, Carteira  # noqa: E402
 DEMO = RAIZ / "Demo"
 ANO, MESES = 2026, 11
 
-FORNECEDORES = [  # (código, nome, conta, valor médio por compra, compras por mês)
-    ("00101", "DISTRIBUIDORA ALFA LTDA", "FORNECEDOR EM GERAL", 4200, 8),
-    ("00102", "PANIFICADORA BOM GRAO", "FORNECEDOR DA PADARIA", 1300, 6),
-    ("00103", "LATICINIOS SERRA AZUL", "FORNECEDOR DE LATICINIOS", 2600, 6),
-    ("00104", "FRIGORIFICO VALE VERDE", "FORNECEDOR DE AÇOUGUE", 5100, 6),
-    ("00105", "BEBIDAS RIO CLARO", "FORNECEDOR DE BEBIDAS", 3800, 5),
-    ("00106", "HORTIFRUTI DO CAMPO", "FORNECEDOR DE HORTIFRUTI", 1700, 10),
-    ("00107", "ATACADO CENTRAL", "FORNECEDOR EM GERAL", 6900, 4),
+FORNECEDORES = [  # (código, nome, conta, valor médio por compra, compras por mês): ~75% das vendas, perto do CMV
+    ("00101", "DISTRIBUIDORA ALFA LTDA", "FORNECEDOR EM GERAL", 4200, 24),
+    ("00102", "PANIFICADORA BOM GRAO", "FORNECEDOR DA PADARIA", 1300, 18),
+    ("00103", "LATICINIOS SERRA AZUL", "FORNECEDOR DE LATICINIOS", 2600, 18),
+    ("00104", "FRIGORIFICO VALE VERDE", "FORNECEDOR DE AÇOUGUE", 5100, 18),
+    ("00105", "BEBIDAS RIO CLARO", "FORNECEDOR DE BEBIDAS", 3800, 15),
+    ("00106", "HORTIFRUTI DO CAMPO", "FORNECEDOR DE HORTIFRUTI", 1700, 30),
+    ("00107", "ATACADO CENTRAL", "FORNECEDOR EM GERAL", 6900, 12),
 ]
+SALDO_INICIAL = {"Santander": 148000, "Cora": 21000, "Caixa Loja": 6500, "Santander CDB": 120000}  # em 1º de janeiro
 FIXAS = [  # (descrição, conta, valor, dia)
     ("ALUGUEL - IMOBILIARIA EXEMPLO", "ALUGUEL IMÓVEL", 9500, 5),
     ("ENERGIA ELETRICA - CONCESSIONARIA", "ENERGIA ELÉTRICA", 7200, 12),
@@ -56,8 +57,9 @@ PESO_DIA = [0.92, 0.85, 0.88, 0.95, 1.12, 1.38, 0.90]  # seg..dom
 
 def estrutura() -> Estrutura:
     d = json.loads((DEMO / "estrutura.json").read_text(encoding="utf-8"))
-    return Estrutura([Grupo(**g) for g in d["grupos"]], [Conta(**c) for c in d["contas"]],
-                     [Banco(**b) for b in d["bancos"]], empresa="SUPERMERCADO EXEMPLO LTDA", ano=ANO)
+    bancos = [Banco(**{**b, "saldo_inicial": SALDO_INICIAL.get(b["nome"], b["saldo_inicial"])}) for b in d["bancos"]]
+    return Estrutura([Grupo(**g) for g in d["grupos"]], [Conta(**c) for c in d["contas"]], bancos,
+                     empresa="SUPERMERCADO EXEMPLO LTDA", ano=ANO)
 
 
 def lancamentos(rnd: random.Random) -> list[dict]:
@@ -119,6 +121,8 @@ def carteira(lancs: list[dict], rnd: random.Random, hoje: dt.date) -> Carteira:
         boleto(hoje, pago=True)
     for atraso in (2, 5, 9):
         boleto(hoje - dt.timedelta(days=atraso))
+    for dias in (3, 4, 6):                   # pagos na última semana (saíram do RET): voltaram do malote
+        boleto(hoje - dt.timedelta(days=dias), pago=True)
     for i in range(1, 31):
         d = hoje + dt.timedelta(days=i)
         if d.weekday() < 5:
@@ -152,6 +156,7 @@ PRODUTOS = [
     ("4013", "DETERGENTE 500ML", "UN", "mercado", 5200, 0.23), ("4014", "BISCOITO RECHEADO 140G", "UN", "mercado", 7900, 0.28),
     ("4015", "IOGURTE NATURAL 170G", "UN", "mercado", 6800, 0.25), ("4016", "QUEIJO MUSSARELA", "KG", "mercado", 17200, 0.20),
 ]
+ESCALA_CURVA = 1.37  # a soma da curva geral fica perto do faturamento do mês
 TIPOS_CURVA = {"geral": "curva_geral", "acougue": "curva_acougue", "hortifruti": "curva_hortifruti", "padaria": "curva_padaria"}
 
 
@@ -166,20 +171,26 @@ def _xlsx(titulo: str, linhas: list[list]) -> bytes:
     return b.getvalue()
 
 
-def curva_abc(mes: int) -> dict[str, tuple[str, bytes]]:
-    """As 4 Curvas ABC do mês no formato do RET ({tipo da central: (nome do arquivo, conteúdo)}). A geral tem todos os
-    produtos; açougue, hortifrúti e padaria, só os seus — com os mesmos números, como o ERP exporta."""
+def _itens_curva(mes: int) -> list[tuple]:
+    """(código, produto, un., setor, quantidade, venda, CMV) do mês, da maior venda para a menor."""
     rnd = random.Random(ANO * 100 + mes)
     itens = []
     for cod, nome, un, setor, venda, margem in PRODUTOS:
-        v = round(venda * rnd.uniform(0.88, 1.12) * (1 + 0.04 * (mes == 10)), 2)
+        alvo = venda * ESCALA_CURVA * rnd.uniform(0.88, 1.12) * (1 + 0.04 * (mes == 10))
         m = margem * rnd.uniform(0.9, 1.1)
         if cod == "2002" and mes == 11:
             m = -0.06          # tomate vendido abaixo do custo em novembro: aparece como alerta para a reunião
-        cmv = round(v * (1 - m), 2)
-        preco = {"KG": rnd.uniform(9, 62), "UN": rnd.uniform(3, 28)}[un]
-        itens.append((cod, nome, un, setor, round(v / preco, 3), v, cmv))
-    itens.sort(key=lambda i: -i[5])
+        preco = round({"KG": rnd.uniform(9, 62), "UN": rnd.uniform(3, 28)}[un], 2)
+        qtde = round(alvo / preco) if un == "UN" else round(alvo / preco, 3)   # unidade inteira; quilo com 3 casas
+        v = round(qtde * preco, 2)
+        itens.append((cod, nome, un, setor, qtde, v, round(v * (1 - m), 2)))
+    return sorted(itens, key=lambda i: -i[5])
+
+
+def curva_abc(mes: int) -> dict[str, tuple[str, bytes]]:
+    """As 4 Curvas ABC do mês no formato do RET ({tipo da central: (nome do arquivo, conteúdo)}). A geral tem todos os
+    produtos; açougue, hortifrúti e padaria, só os seus — com os mesmos números, como o ERP exporta."""
+    itens = _itens_curva(mes)
     nomes = {"geral": "Geral", "acougue": "Açougue", "hortifruti": "Hortifruti", "padaria": "Padaria"}
     saida = {}
     for papel, tipo in TIPOS_CURVA.items():
@@ -199,16 +210,19 @@ def curva_abc(mes: int) -> dict[str, tuple[str, bytes]]:
 
 
 def cfop_entradas(mes: int) -> tuple[str, bytes]:
-    """Entrada de notas por CFOP (revenda 1102/1403/2102 e uso e consumo 1407), no formato do RET."""
+    """Entrada de notas por CFOP (revenda 1102/1403/2102 e uso e consumo 1407), no formato do RET. As compras de
+    revenda ficam perto de 79% da venda da Curva ABC do mês, como o CMV da DRE."""
     rnd = random.Random(ANO * 1000 + mes)
+    alvo = 0.79 * sum(i[5] for i in _itens_curva(mes)) * rnd.uniform(0.98, 1.02)
     linhas = [["Entrada de notas por CFOP"], ["Emissão", "Nota", "Fornecedor", "Total Nota"]]
     for cfop, peso in ((1102, 0.72), (1403, 0.22), (2102, 0.06), (1407, 0.01)):
         linhas.append(["C.F.O.P.:", None, cfop])
-        for _ in range(rnd.randint(4, 9)):
-            cod, nome, *_ , media, _vezes = rnd.choice(FORNECEDORES)
+        notas = [(rnd.choice(FORNECEDORES), rnd.uniform(0.6, 1.4)) for _ in range(max(3, round(25 * peso)))]
+        k = alvo * peso / sum(f[3] * u for f, u in notas)
+        for (cod, nome, _conta, media, _vezes), u in notas:
             d = dt.date(ANO, mes, rnd.randint(1, 28))
             linhas.append([d.strftime("%d/%m/%Y"), str(rnd.randint(10000, 99999)), f"{cod} - {nome}",
-                           round(media * 9 * peso * rnd.uniform(0.6, 1.4), 2)])
+                           round(media * u * k, 2)])
     linhas.append(["Centro de custo"])
     return "Entrada por CFOP.xlsx", _xlsx("CFOP", linhas)
 
@@ -218,10 +232,13 @@ def planilha_simples(titulo: str, mes: int) -> bytes:
     return _xlsx(titulo, [[titulo], ["Mês", f"{mes:02d}/{ANO}"], ["Dados fictícios de demonstração"]])
 
 
-ORCAMENTO = {  # conta: valor orçado por mês
-    "FATURAMENTO - VENDAS REALIZADAS": 620000, "SALÁRIOS (CLT)": 48000, "ENERGIA ELÉTRICA": 7000,
-    "ALUGUEL IMÓVEL": 9500, "DAS - SIMPLES NACIONAL": 21500, "INSS (CLT)": 10500, "FGTS (CLT)": 3900,
-    "ÁGUA E ESGOTO": 1000, "CONTABILIDADE": 1800,
+ORCAMENTO = {  # conta: valor orçado por mês (saídas negativas, como no realizado); perto do realizado médio, para o
+    # desvio do EBITDA oscilar em torno de zero
+    "FATURAMENTO - VENDAS REALIZADAS": 610000, "CUSTO DO PRODUTO VENDIDO (FORNECEDOR)": -481000,
+    "DAS - SIMPLES NACIONAL": -21500, "SALÁRIOS (CLT)": -48000, "INSS (CLT)": -10500, "FGTS (CLT)": -3900,
+    "PROLABORE SÓCIO A": -6000, "PROLABORE SÓCIO B": -6000, "ENERGIA ELÉTRICA": -7000, "ALUGUEL IMÓVEL": -9500,
+    "ÁGUA E ESGOTO": -1000, "CONTABILIDADE": -1800, "COPA E COZINHA": -1800,
+    "TARIFAS DE MÁQUININHAS REDE": -2700, "TARIFAS DE MÁQUININHAS CIELO": -2100,
 }
 
 
@@ -233,18 +250,18 @@ def main(pasta: Path = DEMO, hoje: dt.date | None = None) -> Path:
                      and l["conta"] == "RECEITA DE VENDAS DE MERCADORIA") for m in range(1, MESES + 1)}
     dre_manual = [{"ano": ANO, "mes": m, "conta": "FATURAMENTO - VENDAS REALIZADAS", "valor": round(v, 2)}
                   for m, v in vendas.items()]
-    # Contas da DRE que vêm de relatório (CMV pela entrada por CFOP, copa pela ficha, tarifas pelos extratos das
+    # Saídas são negativas, como nos lançamentos. Contas da DRE que vêm de relatório (CMV pela entrada por CFOP, copa pela ficha, tarifas pelos extratos das
     # maquininhas): preenchidas até outubro; novembro fica para os Relatórios do mês proporem.
     rdre = random.Random(7)
     for m in range(1, MESES):
         v = vendas[m]
-        for conta, valor in (("CUSTO DO PRODUTO VENDIDO (FORNECEDOR)", v * rdre.uniform(0.70, 0.74)),
-                             ("COPA E COZINHA", 1800 * rdre.uniform(0.85, 1.15)),
-                             ("CARTÃO DE CRÉDITO (TARIFAS)", 95 * rdre.uniform(0.8, 1.2)),
-                             ("PROLABORE SÓCIO A", 6000), ("PROLABORE SÓCIO B", 6000),
+        for conta, valor in (("CUSTO DO PRODUTO VENDIDO (FORNECEDOR)", -v * rdre.uniform(0.785, 0.805)),
+                             ("COPA E COZINHA", -1800 * rdre.uniform(0.85, 1.15)),
+                             ("CARTÃO DE CRÉDITO (TARIFAS)", -95 * rdre.uniform(0.8, 1.2)),
+                             ("PROLABORE SÓCIO A", -6000), ("PROLABORE SÓCIO B", -6000),
                              ("PROLABORE SÓCIO C", 0), ("PROLABORE SÓCIO D", 0),
-                             ("TARIFAS DE MÁQUININHAS REDE", v * 0.68 * 0.55 * 0.0118),
-                             ("TARIFAS DE MÁQUININHAS CIELO", v * 0.68 * 0.45 * 0.0112)):
+                             ("TARIFAS DE MÁQUININHAS REDE", -v * 0.68 * 0.55 * 0.0118),
+                             ("TARIFAS DE MÁQUININHAS CIELO", -v * 0.68 * 0.45 * 0.0112)):
             dre_manual.append({"ano": ANO, "mes": m, "conta": conta, "valor": round(valor, 2)})
     orcamento = [{"ano": ANO, "mes": m, "conta": conta, "valor": valor}
                  for conta, valor in ORCAMENTO.items() for m in range(1, 13)]

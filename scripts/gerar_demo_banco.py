@@ -91,13 +91,16 @@ def main(senha: str, foto: Path | None = None, pasta: Path = DEMO, hoje: dt.date
     for tipo, titulo in (("balancete", "Balancete"), ("contas_pagas", "Contas Pagas")):
         _importar(c, 11, tipo, f"{titulo}.xlsx", gerar_demo.planilha_simples(titulo, 11))
 
-    # Malotes: um da semana passada com boletos já pagos e um de ontem com boletos que vencem hoje.
+    # Malotes: um da semana passada (3 boletos já voltaram com baixa no RET, 1 ainda não) e um de anteontem com
+    # boletos que vencem hoje.
     carteira = api._arquivo_titulos().ler()
-    pagos = sorted((t for t in carteira.titulos if t["no_ret"] == "Não" and t["vencimento"] < hoje - dt.timedelta(days=5)),
-                   key=lambda t: t["vencimento"], reverse=True)[:4]
-    do_dia = [t for t in carteira.titulos if t["vencimento"] == hoje][:3]
-    for envio, grupo, obs in ((hoje - dt.timedelta(days=7), pagos, "malote da semana"),
-                              (hoje - dt.timedelta(days=1), do_dia, "boletos que vencem hoje")):
+    semana = hoje - dt.timedelta(days=7)
+    voltaram = sorted((t for t in carteira.titulos if t["no_ret"] == "Não" and t.get("baixa_ret")
+                       and semana <= t["baixa_ret"] < hoje), key=lambda t: t["vencimento"])[:3]
+    sem_retorno = [t for t in carteira.titulos if t["no_ret"] == "Sim" and t["vencimento"] == hoje - dt.timedelta(days=5)][:1]
+    do_dia = [t for t in carteira.titulos if t["vencimento"] == hoje and t["no_ret"] == "Sim"][:3]
+    for envio, grupo, obs in ((semana, voltaram + sem_retorno, "malote da semana"),
+                              (hoje - dt.timedelta(days=2), do_dia, "boletos que vencem hoje")):
         if grupo:
             _ok(c.post("/api/cp/malote", json={"envio": envio.isoformat(), "observacao": obs,
                                                "total_fita": round(sum(t["valor"] for t in grupo), 2),
