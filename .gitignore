@@ -29,4 +29,6 @@ Demo/BKP/
 Demo/*.db
 Demo/hoth_demo_banco.json
 Demo/Fechamentos/
+Demo/Fechamento Financeiro/
+Demo/Setores/
 *.db.trava
