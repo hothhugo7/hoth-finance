@@ -1,127 +1,148 @@
 # Hoth Finance
 
-**Fechamento financeiro e fluxo de caixa para supermercados, com classificação que aprende e conciliação automática.**
+**Controladoria financeira para supermercados — do extrato ao resultado do mês.**
 
-App desktop feito para o dia a dia do financeiro de um supermercado. Ele importa extratos bancários, classifica cada
-lançamento no plano de contas, confere as contas a pagar com os pagamentos e entrega a **DRE e a DFC gerenciais** e o
-fluxo de caixa sempre atualizados, sem digitação manual. Os dados ficam num **banco SQLite auditável** — a planilha de
-Excel que existia antes foi migrada com conferência campo a campo e cenários comparados.
+**[Apresentação do produto, com todas as telas → hothhugo7.github.io/hoth-finance](https://hothhugo7.github.io/hoth-finance/)**
 
-**[▶ Ver a apresentação e testar no navegador](https://hothhugo7.github.io/hoth-finance/)**
+![Python 3.12](https://img.shields.io/badge/Python-3.12-1f2227?style=flat-square&logo=python&logoColor=d6d9de)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-1f2227?style=flat-square&logo=fastapi&logoColor=d6d9de)
+![React 18](https://img.shields.io/badge/React-18-1f2227?style=flat-square&logo=react&logoColor=d6d9de)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-1f2227?style=flat-square&logo=typescript&logoColor=d6d9de)
+![SQLite](https://img.shields.io/badge/SQLite-hist%C3%B3rico%20append--only-1f2227?style=flat-square&logo=sqlite&logoColor=d6d9de)
+![Testes](https://img.shields.io/badge/pytest-297%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
 
-> Os nomes de empresa, fornecedores, pessoas e caminhos de rede deste repositório são fictícios.
+[![Visão Executiva do Hoth Finance](docs/prints/visao-executiva-1920.webp)](https://hothhugo7.github.io/hoth-finance/)
 
-![Painel](docs/prints/painel.png)
+Aplicativo de desktop em uso diário no financeiro de um supermercado. Reúne extratos bancários, caixa da loja e
+relatórios do ERP num **banco de dados SQLite auditável**, aplica o plano de contas da empresa e entrega **DRE e DFC
+gerenciais**, indicadores com orçado × realizado e a rotina do dia (boletos, relatórios do mês, malote) — com a regra
+oficial de cada número e um histórico de alterações que não pode ser editado nem apagado.
+
+> Todas as telas e dados deste repositório são fictícios: empresa, fornecedores, pessoas, valores e caminhos de rede.
 
 ---
 
-## Telas
+## O produto, por área
 
-| DRE Gerencial | DFC (fluxo de caixa realizado) |
+| 01 · Visão Executiva e KPIs | 02 · Controladoria |
 |---|---|
-| ![DRE](docs/prints/dre.png) | ![DFC](docs/prints/dfc.png) |
-| **Histórico de alterações (antes → depois)** | **Entrada com perfis** |
-| ![Histórico](docs/prints/historico.png) | ![Entrada](docs/prints/entrada.png) |
-| **Contas a pagar conciliadas** | **Lançamentos** |
-| ![Contas a Pagar](docs/prints/pagar.png) | ![Lançamentos](docs/prints/lancamentos.png) |
-| **Importar extrato** | **Usuários** |
-| ![Importar](docs/prints/importar.png) | ![Usuários](docs/prints/usuarios.png) |
+| ![Orçado × Realizado](docs/prints/orcado-960.webp) | ![DRE Gerencial](docs/prints/dre-960.webp) |
+| Faturamento, CMV, EBITDA e maiores despesas com o orçamento ao lado. Orçado × Realizado mostra o desvio do EBITDA mês a mês e projeta o ano; nenhum indicador usa fórmula própria — todos saem da DRE oficial. | DRE e DFC gerenciais mês a mês ou acumuladas, em R$ ou % do faturamento. Um clique na conta abre os lançamentos, os valores digitados e os ajustes que formam o número. Orçamento previsto por conta e mês. |
+| **03 · Rotina do dia** | **04 · Dados que se explicam** |
+| ![Contas a Pagar do dia](docs/prints/pagar-960.webp) | ![Histórico de alterações](docs/prints/historico-960.webp) |
+| Contas a Pagar alimentado só pelo relatório do ERP: em aberto é o que falta pagar, o que saiu do relatório foi pago. Relatórios do mês viram propostas para a DRE; o malote da lotérica reconhece o retorno sozinho. | Cada gravação guarda quem, quando, o antes, o depois e o motivo. Perfil Consulta vê tudo e não altera nada — bloqueado no servidor, não só na tela. |
 
-## O problema
+<details>
+<summary><b>Mais telas</b> — setores, relatórios do mês, malote, orçamento, DFC e tema claro</summary>
 
-O fechamento mensal era feito à mão. Era preciso copiar extratos de vários bancos para uma planilha, classificar
-centenas de linhas uma a uma, conferir boleto por boleto se cada conta tinha sido paga e remontar o fluxo de caixa.
-Isso tomava dias por mês e gerava erros: o mesmo fornecedor caía em contas diferentes, pagamentos ficavam sem
-conferência e o fluxo saía desatualizado.
-
-## A solução
-
-| Antes | Com o Hoth Finance |
+| Desempenho por setor | Relatórios do mês |
 |---|---|
-| Copiar e colar extratos | Arrastar o arquivo (Santander .xlsx, Cora .ofx, relatório da lotérica) |
-| Classificar linha a linha | O app propõe a conta e **aprende** com cada correção |
-| Conferir pagamento de cada boleto | Conciliação automática com banco, caixa, comprovantes e malote |
-| Montar DFC/DRE à mão | Planilha refeita por fórmulas a partir de uma única tabela de lançamentos |
-| Fluxo de caixa defasado | Fluxo projetado regenerado a cada importação |
+| ![Desempenho por setor](docs/prints/setores-960.webp) | ![Relatórios do mês](docs/prints/central-960.webp) |
+| **Malote da lotérica** | **Orçamento** |
+| ![Malote](docs/prints/malote-960.webp) | ![Orçamento](docs/prints/orcamento-960.webp) |
+| **DFC** | **Tema claro** |
+| ![DFC](docs/prints/dfc-960.webp) | ![Visão Executiva no tema claro](docs/prints/visao-executiva-claro-960.webp) |
 
-## Principais funções
-
-- **Importação de extratos**: leitores para vários formatos bancários, com detecção de duplicidade e cópia do
-  arquivo original.
-- **Classificador que aprende**: regras fixas, histórico por fornecedor/contraparte e similaridade de texto. Cada
-  proposta mostra a confiança (verde = aplicar, amarelo = revisar).
-- **Contas a pagar e conciliação**: cada título é procurado em todos os bancos, em uma sequência de provas, da mais
-  forte para a mais fraca: marcas → código + documento → código + valor → comprovante → malote → nome do fornecedor
-  → só valor. O resultado é um status claro: pago e conferido, provável, no malote, vencido ou a vencer.
-- **Fatura do cartão**: lê o PDF protegido da fatura e troca o débito único do extrato pelas compras, cada uma na
-  sua conta.
-- **Fluxo de caixa**: entradas e saídas por categoria e por dia (pago na data do pagamento, em aberto no vencimento).
-- **Plano de contas editável**: criar, mesclar e reordenar contas e grupos. A DFC e a DRE se refazem sozinhas.
-- **DRE e DFC gerenciais**: mês a mês ou acumulado, analítico ou sintético, com detalhe de onde vem cada valor,
-  marca de conta zerada fora do padrão, fechamento/reabertura do mês e PDF para reunião. Lançamentos manuais e
-  comentários direto no app.
-- **Banco de dados auditável (SQLite)**: cada gravação numa transação exclusiva, `integrity_check`, espelho atualizado
-  pela API de backup do SQLite e uma cópia por mês fechado. Trava de gravador atômica para uso em pasta de rede.
-- **Histórico que não se apaga**: gatilhos do SQLite recusam UPDATE/DELETE no histórico; cada alteração registra
-  quem, quando, tela, registro e **antes → depois** só dos campos que mudaram, na mesma transação do dado.
-- **Usuários e perfis**: Administrador e Consulta, senha com scrypt + sal, sessão só em memória, bloqueio após
-  tentativas erradas. O perfil Consulta recebe 403 em toda rota que não é leitura (bloqueio por método no servidor).
-- **Migração planilha → banco com prova**: conferência estrita (tipo + valor, posição a posição) de todas as tabelas,
-  regras e indicadores dos 12 meses; 20 cenários (importar, reclassificar, editar dado antigo, fatura, fechar e
-  reabrir o mês…) feitos na planilha-cópia e no banco-cópia e comparados; relatório de validação arquivado; troca
-  com confirmação, gerada da cópia congelada validada, e caminho de volta.
-
-## Tecnologias
-
-- **Backend**: Python 3.12, FastAPI, Uvicorn
-- **Frontend**: React 18 + TypeScript, Vite
-- **Desktop**: pywebview (janela nativa) e PyInstaller (instalador)
-- **Planilhas e documentos**: openpyxl, xlrd, Excel COM (pywin32), pypdf, msoffcrypto-tool
-- **Dados**: SQLite (stdlib), com histórico append-only por gatilhos
-- **Testes**: pytest (215 testes)
+</details>
 
 ## Arquitetura
 
+```mermaid
+flowchart LR
+  subgraph E[Entradas]
+    E1["Extratos<br/>Santander .xlsx · Cora .ofx"]
+    E2["Caixa da loja"]
+    E3["Relatórios do ERP<br/>contas a pagar · Curvas ABC · CFOP"]
+    E4["Fatura do cartão e<br/>comprovantes .pdf"]
+  end
+  subgraph H["Hoth Finance — desktop, só em 127.0.0.1"]
+    UI["Interface<br/>React 18 · TypeScript · Vite"]
+    API["API local<br/>FastAPI · Uvicorn · pywebview"]
+    N["Núcleo<br/>leitores · classificação · conciliação<br/>DRE · DFC · fluxo · setores · fechamento"]
+    DB[("SQLite<br/>histórico append-only<br/>espelho · cópia por mês fechado")]
+    UI <--> API
+    API --> N
+    N <--> DB
+  end
+  subgraph S[Saídas]
+    S1["DRE e DFC gerenciais"]
+    S2["KPIs · Orçado × Realizado"]
+    S3["Contas a pagar do dia · malote"]
+    S4["PDF e Excel para a reunião"]
+  end
+  E --> N
+  N --> S
 ```
-frontend/ (React + TS)  ──HTTP──▶  hoth/web/api.py (FastAPI)  ──▶  núcleo em hoth/
-                                                                  ├─ leitores.py      extratos de cada banco
-                                                                  ├─ classificador.py regras + aprendizado
-                                                                  ├─ conciliacao.py   contas a pagar × pagamentos
-                                                                  ├─ fatura.py        PDF da fatura do cartão
-                                                                  ├─ fluxo.py         fluxo de caixa projetado
-                                                                  ├─ dre.py           DRE gerencial
-                                                                  ├─ banco/           SQLite: esquema, gravação, histórico,
-                                                                  │                   conferência, cenários, troca
-                                                                  ├─ acesso.py        usuários, senhas (scrypt), sessões
-                                                                  └─ fonte.py         planilha ou banco, mesma interface
-```
 
-O app roda só na máquina local (127.0.0.1), dentro de uma janela própria.
+| Pasta | O que tem |
+|---|---|
+| `hoth/leitores.py` | um leitor por formato de extrato, com detecção de duplicidade |
+| `hoth/classificador.py` | regras fixas, histórico por fornecedor e similaridade de texto; aprende com cada correção |
+| `hoth/conciliacao.py` | contas a pagar × pagamentos, da prova mais forte à mais fraca |
+| `hoth/dre.py`, `resultados.py`, `caixa.py` | DRE, DFC, geração de caixa e indicadores pela regra oficial |
+| `hoth/central.py`, `setores.py` | relatórios do mês e desempenho por setor a partir das Curvas ABC |
+| `hoth/cp_dia.py` | contas a pagar do dia, só pelo relatório do ERP |
+| `hoth/banco/` | SQLite: esquema, gravação, histórico, conferência, cenários e troca |
+| `hoth/acesso.py` | usuários, senhas (scrypt), sessões e bloqueio após tentativas erradas |
+| `frontend/` | as 37 telas e abas em React + TypeScript (`frontend/src/pages`) |
 
-## Como rodar
+## Decisões de engenharia
 
-Requisitos: Windows, Python 3.12, Node 20 e Excel (usado para a gravação via COM).
+- **Histórico que não se apaga.** Cada alteração registra quem, quando, tela, registro e **antes → depois** só dos
+  campos que mudaram, na mesma transação do dado. Gatilhos do SQLite recusam `UPDATE` e `DELETE` na tabela de
+  histórico ([`hoth/banco/esquema.py`](hoth/banco/esquema.py)).
+- **Gravação segura em pasta de rede.** Trava de gravador → `BEGIN EXCLUSIVE` → alteração → linha de auditoria →
+  `COMMIT` → `integrity_check` → espelho pela API de backup do SQLite; uma cópia por mês fechado
+  ([`hoth/banco/gravar.py`](hoth/banco/gravar.py)).
+- **Conciliação em camadas.** Cada boleto é procurado em todos os bancos, no caixa, nos comprovantes, nas faturas e
+  nos malotes — da prova mais forte à mais fraca, parando na primeira que decide. Cada lançamento paga no máximo um
+  título, e o resultado guarda a prova ([`hoth/conciliacao.py`](hoth/conciliacao.py)).
+- **Migração planilha → banco com prova.** Conferência estrita (tipo + valor) de todas as tabelas, e DRE, DFC e
+  geração de caixa recalculadas dos dois lados pelas mesmas funções do app. Cada operação de gravação (importar,
+  reclassificar, alterar mês fechado, orçamento, DRE Manual, fatura, fechar e reabrir o mês…) é feita na
+  planilha-cópia e no banco-cópia e comparada ([`hoth/banco/conferir.py`](hoth/banco/conferir.py),
+  [`cenarios.py`](hoth/banco/cenarios.py)).
+- **Contas a pagar sem manutenção.** A tela do dia lê só o relatório do ERP: em aberto é o que falta pagar; o que saiu
+  do relatório foi pago. Não há marcação para manter à mão ([`hoth/cp_dia.py`](hoth/cp_dia.py)).
+- **Perfis no servidor.** Administrador grava; Consulta recebe 403 em todo método que não é leitura. Senha com scrypt
+  e sal, sessão só em memória, bloqueio após tentativas erradas ([`hoth/acesso.py`](hoth/acesso.py)).
+- **Abre pronto para trabalhar.** Tela de abertura enquanto o servidor local sobe; a interface pede estado e plano de
+  contas em paralelo ([`frontend/src/App.tsx`](frontend/src/App.tsx)).
+
+## Como rodar a demonstração
+
+Requisitos: Windows, Python 3.12 e Node 20 (o Excel só é usado quando a fonte de dados é a planilha).
 
 ```bash
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 cd frontend && npm install && npm run build && cd ..
-.venv\Scripts\python scripts\gerar_demo.py
-copy hoth.exemplo.json hoth.json
-"Abrir Hoth.bat"
+
+# dados fictícios: planilha (janeiro a novembro) e o banco de demonstração com usuários, orçamento,
+# Curvas ABC por setor, relatórios do mês, contas a pagar do dia e malotes
+.venv\Scripts\python scripts\gerar_demo_banco.py <senha-para-o-usuário-de-demonstração>
+
+# abrir no navegador em http://127.0.0.1:8799
+.venv\Scripts\python -m hoth.web.servidor --config Demo\hoth_demo_banco.json --sem-navegador --porta 8799
 ```
 
-Testes:
+Os prints de `docs/prints/` saem da própria demonstração, com o Edge em modo headless controlado pelo protocolo de
+depuração (sem dependências extras); a captura para se alguma tela mostrar erro ou um caminho do computador:
+
+```bash
+.venv\Scripts\python scripts\capturar_prints.py --url http://127.0.0.1:8799 --senha <a mesma senha>
+```
+
+O guia de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
+
+## Testes
 
 ```bash
 .venv\Scripts\python -m pytest tests
 ```
 
-O `gerar_demo.py` cria em `Demo/` uma planilha com 1.512 lançamentos fictícios e um contas a pagar de exemplo.
-O `gerar_demo_banco.py <senha>` gera dela o banco de demonstração (`Demo/Hoth.db`) com usuários fictícios e algumas
-alterações no histórico; abra com `python -m hoth.web.servidor --config Demo\hoth_demo_banco.json`.
-
-O guia completo de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
+297 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
+demonstração (todas as telas com dado e nenhuma com erro), a captura dos prints e o próprio site.
 
 ## Autor
 

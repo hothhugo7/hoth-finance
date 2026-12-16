@@ -75,3 +75,12 @@ def test_conteudo_visivel_sem_js():
     css = ler("docs/site/apresentacao.css")
     assert re.search(r"\.js\s+\.revelar\s*\{[^}]*opacity:\s*0", css)       # esconder só com JS ativo
     assert "prefers-reduced-motion" in css
+
+
+def test_readme_imagens_existem_e_tem_arquitetura():
+    md = ler("README.md")
+    for ref in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", md):
+        if not ref.startswith("http"):
+            assert (RAIZ / ref).exists(), ref
+    assert "```mermaid" in md and "hothhugo7.github.io/hoth-finance" in md
+    assert "visao-executiva-1920.webp" in md
