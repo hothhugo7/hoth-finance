@@ -107,3 +107,37 @@ def test_historico_do_produto_em_todos_os_meses(tmp_path):
     assert [x["periodo"] for x in h] == ["2026-09", "2026-10"]
     assert h[0]["posicao_setor"] == 2 and h[1]["posicao_setor"] == 1 and h[1]["part_setor"] == 0.8
     assert h[1]["regras"] == ["CMV maior que a venda"] and h[0]["regras"] == []
+
+
+def _xlsx_curva(linhas):
+    import io
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Curva Abc - Geral"
+    ws.append(["Curva ABC"])
+    ws.append(["Pos.", "Código", "Produto", "Un.", "Qtde", "Venda R$", "%", "Acumulada", "*", "CMV R$", "Lucro R$", "%",
+               "Margem", "Venda", "x", "y"])
+    for l in linhas:
+        ws.append(l)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _prod(pos, cod, venda, cmv):
+    return [pos, cod, f"PRODUTO {cod}", "UN", 1, venda, "1%", "1%", "A", cmv, venda - cmv, "1%", "30%", venda, None, None]
+
+
+def test_linha_de_total_no_fim_nao_e_produto_sem_codigo():
+    linhas = [_prod(1, 10, 100.0, 60.0), _prod(2, 20, 50.5, 30.0),
+              [None, None, None, None, None, 150.5, None, None, None, None, None, None, None, None, None, None],    # total (novembro)
+              [None, None, None, None, "Venda", 150.5, None, None, "CMV", 90.0, None, None, None, None, None, None],  # total (outubro)
+              [None] * 16]
+    r = setores.ler_curva(_xlsx_curva(linhas), "Curva ABC Geral.xlsx")
+    assert r["sem_codigo"] == [] and len(r["linhas"]) == 2
+
+
+def test_produto_de_verdade_sem_codigo_continua_travando():
+    linhas = [_prod(1, 10, 100.0, 60.0), [2, None, "PRODUTO SEM CODIGO", "UN", 1, 7.0, "1%", "1%", "C", 4.0, 3.0, "1%", "30%", 7.0, None, None]]
+    assert setores.ler_curva(_xlsx_curva(linhas), "Curva ABC Geral.xlsx")["sem_codigo"] == [4]

@@ -35,7 +35,7 @@ from ..fluxo import SEM_CATEGORIA, calcular, gerar_planilha, movimentos, por_mes
 from ..gravacao import PlanilhaEmUso, PlanilhaOcupada, _substituir
 from ..importacao import (arquivo_regras_fixas, carregar_regras_fixas, importar_escolhas, previa, salvar_regra_fixa,
                           titulos_identificados)
-from ..titulos import (MARCAS, ArquivoTitulos, aplicar_importacao, cadastro_loja, comparar_importacao,
+from ..titulos import (MARCAS, ligar_automatico, migrar_gemeos, ArquivoTitulos, aplicar_importacao, cadastro_loja, comparar_importacao,
                        aplicar_importacao_pagas, comparar_importacao_pagas, conferir_titulos_do_malote, criar_categoria,
                        definir_categorias, editar_malote, eh_ret_pagas, excluir_malote, ler_ret_abertos, ler_ret_pagas,
                        ligar_linha_malote, novo_id_malote, sugestoes_malote, titulos_em_malote)
@@ -429,7 +429,7 @@ async def importacao_previa(arquivo: UploadFile = File(...)):
         destino.write_bytes(dados)
     cfg = config.carregar()
     try:
-        p = previa(destino, _origem_previa(), cfg["pasta_comprovantes"])
+        p = previa(destino, _origem_previa(), cfg["pasta_comprovantes"], _comprovantes_lidos())
     except ValueError as e:
         raise HTTPException(400, str(e))
     token = secrets.token_urlsafe(12)
@@ -556,7 +556,7 @@ def caixa_gravar(req: GravarCaixa):
 
 # ------------------------------------------------------------ contas a pagar
 _cp_cache = {"chave": None, "valor": None}
-_comp_cache = {"quando": 0.0, "lidos": {}, "lista": []}
+_comp_cache = {"quando": 0.0, "lidos": None, "lista": [], "versao": ""}
 _cp_sessoes: dict[str, dict] = {}
 
 
@@ -564,30 +564,151 @@ def _arquivo_titulos() -> ArquivoTitulos:
     return ArquivoTitulos.da_config(config.carregar())
 
 
+def _comprovantes_lidos() -> dict:
+    """PDFs já lidos (cache em disco, `Dados\comprovantes_lidos.json`): abrir o app não relê os comprovantes."""
+    if _comp_cache["lidos"] is None:
+        from ..comprovantes import carregar_cache
+        _comp_cache["lidos"] = carregar_cache(DADOS / "comprovantes_lidos.json")
+    return _comp_cache["lidos"]
+
+
 def _comprovantes() -> list:
-    """Comprovantes do Santander, relidos no máximo a cada 5 minutos (PDFs já lidos ficam em memória)."""
+    """Comprovantes do Santander. A pasta é olhada no máximo a cada 5 minutos e só os PDFs novos são lidos."""
     if time.time() - _comp_cache["quando"] > 300:
+        lidos = _comprovantes_lidos()
+        antes = len(lidos)
         try:
-            _comp_cache["lista"], _ = ler_pasta(config.carregar()["pasta_comprovantes"], _comp_cache["lidos"])
+            _comp_cache["lista"], _ = ler_pasta(config.carregar()["pasta_comprovantes"], lidos)
         except OSError:
             _comp_cache["lista"] = []   # pasta da rede indisponível: segue sem comprovantes
+        if len(lidos) != antes:
+            from ..comprovantes import salvar_cache
+            try:
+                salvar_cache(lidos, DADOS / "comprovantes_lidos.json")
+            except OSError:
+                pass
         _comp_cache["quando"] = time.time()
+        _comp_cache["versao"] = hashlib.md5(repr([(c.arquivo, c.data, c.valor, c.favorecido) for c in _comp_cache["lista"]])
+                                            .encode()).hexdigest()
     return _comp_cache["lista"]
 
 
-def _contas_pagar():
-    """(carteira, resultado da conciliação, favorecidos, lançamentos), com cache."""
+_conf_cache: dict = {"obj": None}
+_cartao_cache: dict = {"itens": [], "faturas": [], "quando": 0.0, "lendo": False, "versao": 0}
+
+
+def _conferencia():
+    """Extratos importados só para conferência do contas a pagar (não viram lançamentos)."""
+    from ..conferencia import Conferencia
+    if _conf_cache["obj"] is None:
+        _conf_cache["obj"] = Conferencia(DADOS / "conferencia_extratos.json")
+    return _conf_cache["obj"]
+
+
+def _itens_cartao(atualizar: bool = False) -> list:
+    """Compras das faturas do cartão da pasta de faturas (abertas ou não), lidas em segundo plano a cada 10 minutos,
+    só pelas telas do contas a pagar. Só faturas com vencimento a partir de 60 dias atrás."""
+    if atualizar and not _cartao_cache["lendo"] and time.time() - _cartao_cache["quando"] > 600:
+        _cartao_cache["lendo"], _cartao_cache["quando"] = True, time.time()
+
+        def ler():
+            try:
+                itens, faturas, vistos = [], [], set()
+                limite = dt.date.today() - dt.timedelta(days=60)
+                for pasta in _pastas_fatura():
+                    for p in listar_pdfs(pasta):
+                        if dt.date.fromtimestamp(p.stat().st_mtime) < limite - dt.timedelta(days=60):
+                            continue      # PDF antigo: nem abre
+                        try:
+                            f = _ler_fatura(p)
+                        except (SenhaFatura, ValueError, OSError):
+                            continue
+                        k = (f["vencimento"], round(f["total"], 2))
+                        if f["vencimento"] < limite or k in vistos:
+                            continue
+                        vistos.add(k)
+                        faturas.append({"vencimento": f["vencimento"], "total": f["total"], "arquivo": p.name, "itens": len(f["itens"])})
+                        itens += [{**x, "vencimento": f["vencimento"]} for x in f["itens"] if x["descricao"] != "SALDO DA FATURA ANTERIOR"]
+                _cartao_cache.update(itens=itens, faturas=faturas, versao=_cartao_cache["versao"] + 1)
+            except OSError:
+                pass
+            finally:
+                _cartao_cache["lendo"] = False
+        threading.Thread(target=ler, daemon=True).start()
+    return _cartao_cache["itens"]
+
+
+def _contas_pagar(ler_xml: bool = False):
+    """(carteira, resultado da conciliação, favorecidos, lançamentos), com cache. `ler_xml` (telas do contas a pagar):
+    atualiza as faturas do cartão em segundo plano. Os lançamentos incluem os extratos de conferência (`conferencia`)."""
     cont = _conteudo()
     arq = _arquivo_titulos()
     comps = _comprovantes()
-    k = (_cache["chave"], str(arq.caminho), arq.assinatura(), _comp_cache["quando"], dt.date.today())
+    itens_cartao = _itens_cartao(ler_xml)
+    conf = _conferencia()
+    k = (_cache["chave"], str(arq.caminho), arq.assinatura(), _comp_cache["versao"], dt.date.today(),
+         _cartao_cache["versao"], conf.versao)
     if _cp_cache["chave"] != k:
         carteira = arq.ler()
-        lanc = cont.lancamentos
+        ids = {l["id"] for l in cont.lancamentos}
+        lanc = cont.lancamentos + conf.lancamentos(ids, dt.date.today())
         favorecidos = titulos_identificados(lanc, comps)
-        resultado = conciliar(carteira.titulos, lanc, favorecidos, carteira)
+        resultado = conciliar(carteira.titulos, lanc, favorecidos, carteira, itens_cartao=itens_cartao)
+        de_conf = {l["id"] for l in lanc if l.get("conferencia")}
+        for r in resultado.values():
+            if r.get("id_lancamento") in de_conf:
+                r["prova"] = (r.get("prova") or "") + " · extrato de conferência (ainda não importado nos lançamentos)"
         _cp_cache["chave"], _cp_cache["valor"] = k, (carteira, resultado, favorecidos, lanc)
     return _cp_cache["valor"]
+
+
+@app.post("/api/cp/conferencia")
+async def cp_conferencia(arquivo: UploadFile = File(...)):
+    """Extrato só para conferir pagamentos (Santander .xlsx, Cora .ofx, lotérica do RET .xls): entra na conciliação do
+    contas a pagar sem gravar lançamentos. Quando o mesmo extrato for importado de verdade, a cópia deixa de contar."""
+    from ..leitores import ler_extrato
+    dados = await arquivo.read()
+    pasta = DADOS / "Conferencia"
+    pasta.mkdir(parents=True, exist_ok=True)
+    nome = Path(arquivo.filename or "extrato").name
+    destino = pasta / f"{dt.datetime.now():%Y-%m-%d %H%M%S} {nome}"
+    destino.write_bytes(dados)
+    try:
+        lido = ler_extrato(destino)
+    except (ValueError, KeyError, IndexError) as e:
+        raise HTTPException(400, f"Não consegui ler {nome}: {e}")
+    _, antes, *_ = _contas_pagar()
+    pagos_antes = {i for i, r in antes.items() if r.get("situacao") in PAGOS}
+    r = _conferencia().adicionar(lido["lancamentos"], nome, lido["banco"])
+    _, depois, *_ = _contas_pagar()
+    novos_pagos = [i for i, x in depois.items() if x.get("situacao") in PAGOS and i not in pagos_antes]
+    datas = [l["data"] for l in lido["lancamentos"]]
+    periodo = f"{min(datas):%d/%m} a {max(datas):%d/%m}" if datas else "sem movimentos"
+    return {"detalhe": f"{lido['banco']} ({periodo}): {r['lidos']} movimentos para conferência · {len(novos_pagos)} título(s) "
+                       f"encontrado(s) pagos. Nada foi gravado nos lançamentos.", "novos_pagos": len(novos_pagos)}
+
+
+@app.post("/api/cp/conferencia/limpar")
+def cp_conferencia_limpar():
+    _conferencia().limpar()
+    return {"detalhe": "Extratos de conferência removidos."}
+
+
+def _resumo_cp_hoje() -> dict:
+    from .. import cp_hoje
+    carteira, resultado, *_ = _contas_pagar(ler_xml=True)
+    ult = next((a for a in reversed(carteira.auditoria) if a["acao"] == "Importação RET"), None)
+    return cp_hoje.montar(carteira.titulos, resultado, hoje=dt.date.today(), ultima_importacao=ult["quando"] if ult else None,
+                          malotes_envio={m["id"]: m["envio"] for m in carteira.malotes})
+
+
+@app.get("/api/cp/hoje")
+def cp_hoje_ler():
+    """O dia do contas a pagar: vence hoje, vencidos, próximos 7 dias, conferidos desde ontem e alertas."""
+    r = _resumo_cp_hoje()
+    return {**r,
+            "conferencia": _conferencia().importacoes()[:5],
+            "cartao": {"faturas": _cartao_cache["faturas"], "lendo": _cartao_cache["lendo"]}}
 
 
 def _titulo_json(t, r, lanc_por_id):
@@ -602,9 +723,27 @@ def _titulo_json(t, r, lanc_por_id):
         "id_lancamento": r.get("id_lancamento", ""), "malote": r.get("malote", ""), "candidatos": cands}
 
 
+def _termos_busca(busca: str) -> list[str]:
+    """Termos da busca; valores em qualquer formato (1.234,56 · 1234,56 · 1234.56) viram 1234.56."""
+    saida = []
+    for x in chave(busca).split():
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+,\d{1,2}", x):
+            x = x.replace(".", "").replace(",", ".")
+        saida.append(x)
+    return saida
+
+
+def _texto_busca(t: dict, r: dict) -> str:
+    """Tudo que a busca do contas a pagar enxerga num título: fornecedor, código, documento, valor, vencimento
+    (dd/mm/aaaa) e o pagamento encontrado (banco e descrição)."""
+    venc = t["vencimento"].strftime("%d/%m/%Y") if isinstance(t.get("vencimento"), dt.date) else ""
+    return chave(f"{t['fornecedor']} {t.get('codigo', '')} {t['documento']} {float(t['valor'] or 0):.2f} {venc} "
+                 f"{r.get('banco_pagamento', '')} {r.get('descricao_pagamento', '')} {r.get('prova', '')}")
+
+
 @app.get("/api/cp/titulos")
 def cp_titulos(situacao: str = "", busca: str = "", ate: dt.date | None = None):
-    carteira, resultado, _, lanc = _contas_pagar()
+    carteira, resultado, _, lanc = _contas_pagar(ler_xml=True)
     lanc_por_id = {l["id"]: l for l in lanc}
     termos = chave(busca).split()
     resumo = {}
@@ -614,9 +753,9 @@ def cp_titulos(situacao: str = "", busca: str = "", ate: dt.date | None = None):
         r["quantidade"] += 1
         r["valor"] = round(r["valor"] + float(t["valor"] or 0), 2)
     sel = [t for t in carteira.titulos
-           if (not situacao or resultado.get(t["id"], {}).get("situacao") in situacao.split(","))
+           if (termos or not situacao or resultado.get(t["id"], {}).get("situacao") in situacao.split(","))
            and (ate is None or (isinstance(t["vencimento"], dt.date) and t["vencimento"] <= ate))
-           and all(x in chave(f"{t['fornecedor']} {t['documento']} {float(t['valor'] or 0):.2f}") for x in termos)]
+           and all(x in _texto_busca(t, resultado.get(t["id"], {})) for x in _termos_busca(busca))]
     sel.sort(key=lambda t: (t["vencimento"] if isinstance(t["vencimento"], dt.date) else dt.date.max, t["fornecedor"]))
     arq = _arquivo_titulos()
     return {"arquivo": str(arq.caminho), "existe": arq.caminho.exists(), "resumo": list(resumo.values()),
@@ -760,6 +899,44 @@ def _atualizar_planilha_fluxo(carteira, resultado) -> str:
         return f"Não consegui atualizar a planilha do fluxo: {e}"
 
 
+def _pagos_por_outro_meio(carteira, cont) -> set:
+    """Títulos que a conciliação já achou pagos com lançamento de banco ou comprovante (não entram no malote)."""
+    res = conciliar(carteira.titulos, cont.lancamentos, titulos_identificados(cont.lancamentos, _comprovantes()), carteira)
+    return {i for i, r in res.items() if r.get("id_lancamento")}
+
+
+def _malote_depois_da_importacao(carteira, cont) -> str:
+    """Toda importação do RET junta os registros duplicados pelo texto cortado e procura de novo os boletos das linhas
+    de malote sem título."""
+    juntados = migrar_gemeos(carteira)
+    ligados = ligar_automatico(carteira, _pagos_por_outro_meio(carteira, cont))
+    voltaram = sum(1 for t in carteira.titulos if isinstance(t.get("baixa_ret"), dt.date) and t["id"] in titulos_em_malote(carteira))
+    texto = f" · malote: {len(ligados)} boleto(s) ligado(s) sozinho(s)" if ligados else ""
+    texto += f" · {juntados} boleto(s) duplicado(s) pelo texto do RET juntado(s)" if juntados else ""
+    return texto + (f" · {voltaram} título(s) de malote com baixa no RET" if voltaram else "")
+
+
+@app.post("/api/cp/malote/procurar")
+def cp_malote_procurar():
+    """Procura agora os boletos das linhas de malote sem título (o mesmo que a importação do RET faz)."""
+    def fazer():
+        cont = _conteudo()
+        carteira = _arquivo_titulos().ler()
+        juntados = migrar_gemeos(carteira)
+        ligados = ligar_automatico(carteira, _pagos_por_outro_meio(carteira, cont))
+        if juntados and not ligados:
+            detalhe = f"{juntados} boleto(s) duplicado(s) pelo texto do RET juntado(s); o malote passou para o registro atual."
+            _gravar_carteira(carteira, "Malote", detalhe)
+            return {"detalhe": detalhe, "ligados": 0}
+        if not ligados:
+            return {"detalhe": "Nenhuma linha com uma única opção de boleto. As que têm várias opções continuam com sugestões.",
+                    "ligados": 0}
+        detalhe = f"{len(ligados)} linha(s) de malote ligada(s) sozinha(s): " + ", ".join(f"{m} #{o}" for m, o, _ in ligados)
+        _gravar_carteira(carteira, "Malote", detalhe)
+        return {"detalhe": detalhe, "ligados": len(ligados)}
+    return _gravando(fazer)
+
+
 @app.post("/api/cp/importar")
 def cp_importar(req: Token):
     s = _cp_sessoes.get(req.token)
@@ -778,13 +955,14 @@ def cp_importar(req: Token):
             cmp = aplicar_importacao_pagas(carteira, ler_ret_pagas(s["arquivo"]), classificar)
             detalhe = (f"{cmp['lidos']} contas pagas no RET (baixas de {cmp['de']:%d/%m/%Y} a {cmp['ate']:%d/%m/%Y}): "
                        f"{len(cmp['novos'])} boletos novos, {cmp['conhecidos']} já conhecidos, "
-                       f"{cmp['ja_registrados']} já registrados")
+                       f"{cmp['ja_registrados']} já registrados") + _malote_depois_da_importacao(carteira, cont)
             backup = _gravar_carteira(carteira, "Importação RET pagas", detalhe)
             _cp_sessoes.pop(req.token, None)
             return {"detalhe": detalhe, "backup": str(backup) if backup else None}
         cmp = aplicar_importacao(carteira, ler_ret_abertos(s["arquivo"]), classificar)
         detalhe = (f"{cmp['lidos']} títulos em aberto (vencimentos {cmp['de']:%d/%m/%Y} a {cmp['ate']:%d/%m/%Y}): "
-                   f"{len(cmp['novos'])} novos, {len(cmp['mudaram'])} alterados, {len(cmp['sairam'])} saíram do RET")
+                   f"{len(cmp['novos'])} novos, {len(cmp['mudaram'])} alterados, {len(cmp['sairam'])} saíram do RET"
+                   ) + _malote_depois_da_importacao(carteira, cont)
         backup = _gravar_carteira(carteira, "Importação RET", detalhe)
         _cp_sessoes.pop(req.token, None)
         return {"detalhe": detalhe, "backup": str(backup) if backup else None}
@@ -1252,6 +1430,250 @@ def fechamento_ler():
     return {"ano": cont.estrutura.ano, "meses_fechados": mf, "proximo": proximo, "pendencias": pend}
 
 
+# ---------------------------------------------------------------- checklist do Painel
+MANUAIS = {"dia": {"comprovantes"}, "mes": {"loterica_mes", "impressos", "fechar"}}
+
+
+def _arquivo_checklist() -> Path:
+    return DADOS / "checklist.json"
+
+
+def _marcados() -> dict:
+    try:
+        return json.loads(_arquivo_checklist().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+_cp_fundo = {"rodando": False}
+
+
+def _cp_em_segundo_plano():
+    """Calcula o contas a pagar (comprovantes, faturas e conciliação) sem segurar a tela que pediu."""
+    if _cp_fundo["rodando"]:
+        return
+
+    def calcular():
+        try:
+            _contas_pagar()
+        except Exception:  # noqa: BLE001 — o erro aparece quando a tela do contas a pagar abrir
+            pass
+        finally:
+            _cp_fundo["rodando"] = False
+    _cp_fundo["rodando"] = True
+    threading.Thread(target=calcular, daemon=True).start()
+
+
+def _cp_dia() -> dict | None:
+    """Contas a pagar do dia, só com o RET (rápido: lê o arquivo de títulos, sem extratos nem comprovantes)."""
+    from .. import cp_dia
+    try:
+        arq = _arquivo_titulos()
+        if not arq.caminho.exists():
+            return None
+        k = (str(arq.caminho), arq.assinatura(), dt.date.today())
+        if _dia_cache.get("chave") != k:
+            carteira = arq.ler()
+            ult = next((a for a in reversed(carteira.auditoria) if a["acao"] == "Importação RET"), None)
+            _dia_cache.update(chave=k, carteira=carteira,
+                              valor=cp_dia.montar(carteira.titulos, hoje=dt.date.today(), ultima_importacao=ult["quando"] if ult else None))
+        return _dia_cache["valor"]
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+_dia_cache: dict = {}
+
+
+@app.get("/api/cp/dia")
+def cp_dia_ler():
+    """O dia do contas a pagar, só com o RET: em aberto = falta pagar; saiu do RET = pago."""
+    r = _cp_dia()
+    if r is None:
+        raise HTTPException(404, "Ainda não há títulos: importe o contas a pagar em aberto do RET.")
+    return r
+
+
+@app.get("/api/cp/buscar")
+def cp_buscar(q: str = ""):
+    from .. import cp_dia
+    if not _cp_dia() or not q.strip():
+        return {"itens": []}
+    return {"itens": cp_dia.buscar(_dia_cache["carteira"].titulos, _termos_busca(q), lambda t: _texto_busca(t, {}))}
+
+
+@app.get("/api/checklist")
+def checklist_ler():
+    """Checklist diário e do fechamento do mês em aberto: o que o app verifica vem marcado; o resto o usuário marca."""
+    from .. import checklist
+    cont = _conteudo()
+    mf = cont.meses_fechados
+    pend = fechamento.checar(cont, calcular_dfc(cont), mf + 1) if mf < 12 else []
+    cp = _cp_dia()
+    falta = None
+    if mf < 12:
+        try:
+            from .. import central
+            reg = central.registro(_raiz_fechamento(), cont.estrutura.ano, mf + 1)
+            falta = [central.TIPOS[t].titulo for t in central.faltando(reg)]
+        except OSError:
+            falta = None   # pasta da rede fora do ar: o item fica pendente com aviso
+    return checklist.montar(cont.lancamentos, meses_fechados=mf, ano=cont.estrutura.ano, hoje=dt.date.today(),
+                            pendencias_mes=pend, marcados=_marcados(), relatorios_faltando=falta, contas_pagar=cp)
+
+
+# ---------------------------------------------------------------- central de relatórios
+
+def _raiz_fechamento() -> Path:
+    return Path(config.carregar().get("pasta_fechamento") or config.PADRAO["pasta_fechamento"])
+
+
+def _mes_central(cont, mes: int | None) -> int:
+    m = mes or min(cont.meses_fechados + 1, 12)
+    if not 1 <= m <= 12:
+        raise HTTPException(400, "Mês inválido.")
+    return m
+
+
+@app.get("/api/central")
+def central_ler(mes: int | None = None):
+    """Cartões dos relatórios do mês, o que já foi importado e as propostas para a DRE Manual."""
+    from .. import central
+    cont = _conteudo()
+    ano, m = cont.estrutura.ano, _mes_central(cont, mes)
+    raiz = _raiz_fechamento()
+    try:
+        reg = central.registro(raiz, ano, m)
+        pasta, erro_pasta = str(central.pasta_mes(raiz, ano, m, criar=False)), ""
+    except OSError as e:
+        reg, pasta, erro_pasta = {}, "", f"Não consegui abrir a pasta do fechamento ({e})."
+    def importado(tid):
+        r = reg.get(tid)
+        if not r:
+            return None
+        resumo = {k: v for k, v in (r.get("resumo") or {}).items() if not k.startswith("_")}
+        if tid == "santander" and "_linhas" in (r.get("resumo") or {}):
+            resumo["conciliacao"] = central.conciliar_santander(r["resumo"]["_linhas"], cont.lancamentos, ano, m)
+        return {**r, "resumo": resumo}
+    cartoes = [{"id": t.id, "titulo": t.titulo, "grupo": t.grupo, "descricao": t.descricao, "ext": list(t.ext),
+                "multiplo": t.multiplo, "obrigatorio": t.id in central.OBRIGATORIOS, "subpasta": t.subpasta,
+                "importado": importado(t.id)} for t in central.TIPOS.values()]
+    por_chave = {chave(c.nome): c for c in cont.estrutura.contas if c.dre_manual}
+    vals = {(chave(d["conta"]), int(d["mes"])): d["valor"] for d in cont.dre_manual if d["ano"] == ano}
+    props = []
+    for p in central.propostas(reg, config.carregar()):
+        c = por_chave.get(chave(p["conta"]))
+        if not c:
+            continue
+        atual = vals.get((chave(c.nome), m))
+        props.append({"codigo": c.codigo, "conta": c.nome, "atual": atual, "proposto": p["valor"], "origem": p["origem"],
+                      "diferenca": round(p["valor"] - (atual or 0), 2)})
+    tem_curvas = all(t in reg for t in central.CURVAS)
+    try:
+        gerado = (_arquivo_setores().pasta / f"{ano}-{m:02d}" / "resultado.json").exists()
+    except (OSError, KeyError):
+        gerado = False
+    setor = {"curvas": tem_curvas, "gerado": gerado, **(reg.get("_setores") or {})}
+    return {"setores": setor, "ano": ano, "mes": m, "meses_fechados": cont.meses_fechados, "fechado": m <= cont.meses_fechados,
+            "pasta": pasta, "erro_pasta": erro_pasta, "cartoes": cartoes, "propostas": props,
+            "faltando": [central.TIPOS[t].titulo for t in central.faltando(reg)],
+            "assinatura": dre.assinatura_dre_manual([d for d in cont.dre_manual if d["ano"] == ano])}
+
+
+class MesCentral(BaseModel):
+    mes: int
+
+
+@app.post("/api/central/setores")
+def central_gerar_setores(req: MesCentral):
+    """Gera (de novo) o Desempenho por setor do mês com as 4 Curvas ABC já arquivadas, sem reimportar."""
+    from .. import central
+    cont = _conteudo()
+    ano, m = cont.estrutura.ano, _mes_central(cont, req.mes)
+    return _gravando(lambda: {"detalhe": _central_setores(central, _raiz_fechamento(), ano, m)})
+
+
+@app.post("/api/central/importar")
+async def central_importar(mes: int = Form(...), tipo: str = Form(...), arquivos: list[UploadFile] = File(...)):
+    """Lê o relatório, arquiva na pasta do mês com o nome padrão e devolve o resumo. A DRE não muda aqui."""
+    from .. import central
+    cont = _conteudo()
+    ano, m = cont.estrutura.ano, _mes_central(cont, mes)
+    lidos = [(a.filename or "arquivo", await a.read()) for a in arquivos]
+    try:
+        resumo = central.ler(tipo, lidos, config.carregar())
+    except central.ErroCentral as e:
+        raise HTTPException(400, str(e))
+    sessao = acesso.atual.get()
+    raiz = _raiz_fechamento()
+
+    def fazer():
+        try:
+            gravados = central.arquivar(raiz, ano, m, tipo, lidos, resumo, usuario=sessao.nome if sessao else "")
+        except OSError as e:
+            raise ValueError(f"Não consegui gravar na pasta do fechamento: {e}")
+        aviso = _central_setores(central, raiz, ano, m) if tipo in central.CURVAS else ""
+        return {"detalhe": f"{central.TIPOS[tipo].titulo} arquivado ({len(gravados)} arquivo{'s' if len(gravados) > 1 else ''})",
+                "arquivos": gravados, "resumo": {k: v for k, v in resumo.items() if not k.startswith("_")}, "aviso": aviso}
+
+    return _gravando(fazer)
+
+
+def _central_setores(central, raiz, ano, m) -> str:
+    """Com as 4 Curvas ABC do mês arquivadas, atualiza o Desempenho por setor (mesma regra da tela de setores)."""
+    reg = central.registro(raiz, ano, m)
+    falta = [central.TIPOS[t].titulo for t in central.CURVAS if t not in reg]
+    if falta:
+        return "Desempenho por setor: falta " + ", ".join(falta) + "."
+    try:
+        lidos, arquivos = {}, {}
+        for t, papel in central.CURVAS.items():
+            p = Path(reg[t]["arquivos"][0])
+            conteudo = p.read_bytes()
+            arquivos[papel] = (p.name, conteudo)
+            lidos[papel] = setores.ler_curva(conteudo, p.name)
+        resultado = setores.processar(lidos, f"{ano}-{m:02d}")
+        if resultado["estado"] != "FINAL":
+            texto = "Desempenho por setor não atualizado: " + "; ".join(str(b) for b in resultado["bloqueios"][:3])
+        else:
+            _arquivo_setores().gravar(resultado, arquivos, substituir=True)
+            texto = "Desempenho por setor atualizado."
+    except (setores.ErroSetores, OSError) as e:
+        texto = f"Desempenho por setor não atualizado: {e}"
+    try:   # o resultado fica no registro do mês: o cartão mostra mesmo depois que o aviso some
+        central.anotar(raiz, ano, m, "_setores", {"texto": texto, "ok": texto.endswith("atualizado."),
+                                                  "quando": dt.datetime.now().isoformat(timespec="seconds")})
+    except OSError:
+        pass
+    return texto
+
+
+class Marcar(BaseModel):
+    tipo: str      # "dia" | "mes"
+    periodo: str   # AAAA-MM-DD | AAAA-MM
+    id: str
+    feito: bool
+
+
+@app.post("/api/checklist/marcar")
+def checklist_marcar(req: Marcar):
+    if req.tipo not in MANUAIS or req.id not in MANUAIS[req.tipo]:
+        raise HTTPException(400, "Este item é marcado pelo próprio app.")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}" if req.tipo == "dia" else r"\d{4}-\d{2}", req.periodo):
+        raise HTTPException(400, "Período inválido.")
+    dados = _marcados()
+    lista = set(dados.setdefault(req.tipo, {}).get(req.periodo, []))
+    (lista.add if req.feito else lista.discard)(req.id)
+    dados[req.tipo][req.periodo] = sorted(lista)
+    if req.tipo == "dia":   # guarda só os últimos 90 dias
+        dados["dia"] = dict(sorted(dados["dia"].items())[-90:])
+    DADOS.mkdir(parents=True, exist_ok=True)
+    tmp = _arquivo_checklist().with_suffix(".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, _arquivo_checklist())
+    return {"ok": True}
+
+
 class Fechar(BaseModel):
     acao: str           # "fechar" | "reabrir"
     motivo: str = ""
@@ -1411,15 +1833,13 @@ def dre_excel_abrir(req: ExportarDre):
 
 @app.get("/api/pendencias")
 def pendencias():
-    """Quantidade e valor de cada situação do contas a pagar, e as linhas de malote com boleto sugerido."""
-    carteira, resultado, *_ = _contas_pagar()
-    situacoes = {}
-    for t in carteira.titulos:
-        s = resultado.get(t["id"], {}).get("situacao", "")
-        r = situacoes.setdefault(s, {"situacao": s, "texto": SITUACOES.get(s, s), "quantidade": 0, "valor": 0.0})
-        r["quantidade"] += 1
-        r["valor"] = round(r["valor"] + float(t["valor"] or 0), 2)
-    return {"situacoes": list(situacoes.values()), "para_ligar": len(sugestoes_malote(carteira))}
+    """Números do menu, só com o RET: boletos em atraso (em aberto no RET) e linhas de malote com boleto sugerido."""
+    d = _cp_dia()
+    if d is None:
+        return {"situacoes": [], "para_ligar": 0}
+    return {"situacoes": [{"situacao": "vencido", "texto": "Em atraso no RET", "quantidade": len(d["atrasados"]),
+                           "valor": d["valor_atrasados"]}],
+            "para_ligar": len(sugestoes_malote(_dia_cache["carteira"]))}
 
 
 # ---------------------------------------------------------------- desempenho por setor (Curva ABC do RET)

@@ -50,6 +50,15 @@ def barra_de_titulo(titulo: str, escura: bool):
         pass   # fora do Windows ou sem a função: fica a barra padrão
 
 
+def fechar_splash():
+    """Fecha a tela de abertura nativa do executável (a imagem que aparece no clique, antes do Python)."""
+    try:
+        import pyi_splash  # só existe dentro do executável com --splash
+        pyi_splash.close()
+    except Exception:  # noqa: BLE001 — fora do executável, ou já fechada
+        pass
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--porta", type=int, default=8765)
@@ -74,6 +83,7 @@ def main():
         import uvicorn
 
         from .api import app
+        fechar_splash()
         print(f"Hoth rodando em {url}")
         uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
         return
@@ -90,6 +100,20 @@ def main():
         threading.Thread(target=servidor.run, daemon=True).start()
         _esperar(porta, 60)
 
+    # o servidor (importar a API e começar a ler o banco) sobe JÁ, em paralelo com a criação da janela
+    pronto = threading.Event()
+
+    def subir_em_paralelo():
+        try:
+            subir_servidor()
+            from .api import _conteudo
+            _conteudo()          # aquece a leitura do banco: o Painel já encontra os dados prontos
+        except Exception as e:  # noqa: BLE001 — o erro aparece na tela quando o app pedir os dados
+            print(f"Falha ao preparar o servidor: {e}")
+        finally:
+            pronto.set()
+    threading.Thread(target=subir_em_paralelo, daemon=True).start()
+
     if not a.navegador:
         try:
             import webview
@@ -105,10 +129,10 @@ def main():
             # a janela abre NA HORA com a tela de abertura (a mesma do index.html); o servidor sobe por trás
             janela = webview.create_window(titulo, html=tela_de_abertura(), width=1440, height=900, min_size=(1100, 700),
                                            background_color="#0B0C0E", js_api=Janela())
-            janela.events.shown += lambda: barra_de_titulo(titulo, True)
+            janela.events.shown += lambda: (barra_de_titulo(titulo, True), fechar_splash())
 
             def ao_abrir():
-                subir_servidor()
+                pronto.wait(90)
                 janela.load_url(url)   # o index.html mostra a mesma abertura até o app ter os primeiros dados
                 try:
                     from .api import preferencias_ler
@@ -122,8 +146,8 @@ def main():
             return
         except Exception as e:  # sem WebView2: segue no navegador
             print(f"Janela do app indisponível ({e}); abrindo no navegador.")
-    if not estado["servidor"]:
-        subir_servidor()
+    pronto.wait(90)
+    fechar_splash()
     webbrowser.open(url)
     print(f"Hoth rodando em {url} — feche esta janela para encerrar.")
     try:

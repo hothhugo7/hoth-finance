@@ -86,24 +86,52 @@ def extrair(texto: str, arquivo: str = "") -> list[Comprovante]:
 def ler_pasta(pasta, ja_lidos: dict | None = None) -> tuple[list[Comprovante], list[str]]:
     """Lê todos os PDFs da pasta (e subpastas). Não move nem altera nada.
 
-    `ja_lidos` = {hash: [Comprovante]} evita reler o mesmo arquivo. Devolve (comprovantes, arquivos não lidos).
+    `ja_lidos` = {"caminho|tamanho|modificação": [Comprovante]} evita reler (e até abrir) o mesmo arquivo: a chave sai
+    só do `stat`, sem baixar o PDF pela rede. Devolve (comprovantes, arquivos não lidos).
     """
     comps, nao_lidos = [], []
-    for pdf in sorted(Path(pasta).rglob("*.pdf")):
-        h = hashlib.sha256(pdf.read_bytes()).hexdigest()
-        if ja_lidos is not None and h in ja_lidos:
-            comps += ja_lidos[h]
+    pasta = Path(pasta)
+    for arq in sorted(pasta.rglob("*")):
+        ext = arq.suffix.lower()
+        if ext in (".png", ".jpg", ".jpeg"):
+            nao_lidos.append(str(arq.relative_to(pasta)) + " (imagem: precisa ser tratada à mão)")
             continue
-        achados = extrair(texto_pdf(pdf), str(pdf.relative_to(pasta)))
+        if ext != ".pdf":
+            continue
+        rel = str(arq.relative_to(pasta))
+        st = arq.stat()
+        k = f"{rel}|{st.st_size}|{st.st_mtime_ns}"
+        if ja_lidos is not None and k in ja_lidos:
+            achados = ja_lidos[k]
+        else:
+            achados = extrair(texto_pdf(arq), rel)
+            if ja_lidos is not None:
+                ja_lidos[k] = achados
         if not achados:
-            nao_lidos.append(str(pdf.relative_to(pasta)))
-        if ja_lidos is not None:
-            ja_lidos[h] = achados
+            nao_lidos.append(rel)
         comps += achados
-    for img in Path(pasta).rglob("*"):
-        if img.suffix.lower() in (".png", ".jpg", ".jpeg"):
-            nao_lidos.append(str(img.relative_to(pasta)) + " (imagem: precisa ser tratada à mão)")
     return comps, nao_lidos
+
+
+def salvar_cache(ja_lidos: dict, arquivo) -> None:
+    """Guarda os comprovantes já lidos em JSON (a próxima abertura do app não relê os PDFs)."""
+    import json
+    import os
+    dados = {k: [{**c.__dict__, "data": c.data.isoformat()} for c in v] for k, v in ja_lidos.items()}
+    arquivo = Path(arquivo)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    tmp = arquivo.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, arquivo)
+
+
+def carregar_cache(arquivo) -> dict:
+    import json
+    try:
+        dados = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+        return {k: [Comprovante(**{**c, "data": dt.date.fromisoformat(c["data"])}) for c in v] for k, v in dados.items()}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
 
 
 def eh_titulo(descricao: str) -> bool:

@@ -5,6 +5,8 @@ import { Portao } from "./acesso";
 import { Avisos } from "./components/ui";
 import { PeriodoProvider } from "./components/Periodo";
 import "./styles.css";
+import "./tema-claro.css";
+import "./tema-escuro.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

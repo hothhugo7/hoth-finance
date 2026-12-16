@@ -195,11 +195,13 @@ def classificar_itens(itens: list[dict], historico: list[dict], classificador) -
 
 
 def listar_pdfs(pasta) -> list[Path]:
-    """PDFs de fatura na pasta (e subpastas): nome com "fatura"."""
+    """PDFs de fatura na pasta (e subpastas): nome com "fatura". Numa pasta própria de faturas (nome da pasta com
+    "fatura", ex.: "Faturas Santander", com arquivos "11.PDF", "12.pdf"), todos os PDFs."""
     pasta = Path(pasta)
     if not pasta.exists():
         return []
-    return sorted((p for p in pasta.rglob("*") if p.suffix.lower() == ".pdf" and "fatura" in p.name.lower()),
+    propria = "fatura" in pasta.name.lower()
+    return sorted((p for p in pasta.rglob("*") if p.suffix.lower() == ".pdf" and (propria or "fatura" in p.name.lower())),
                   key=lambda p: p.stat().st_mtime, reverse=True)
 
 

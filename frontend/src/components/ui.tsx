@@ -135,11 +135,12 @@ export function NumeroAnimado({ texto }: { texto: string }) {
   return <span key={texto} className="numero-surge">{texto}</span>;
 }
 
-export function Metrica({ rotulo, valor, detalhe, tom }: {
-  rotulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "alerta" | "ok" | "erro";
+export function Metrica({ rotulo, valor, detalhe, tom, icone }: {
+  rotulo: string; valor: ReactNode; detalhe?: ReactNode; icone?: ReactNode; tom?: "alerta" | "ok" | "erro";
 }) {
   return (
     <div className={`metrica ${tom ? "metrica-" + tom : ""}`}>
+      {icone && <span className="metrica-icone" aria-hidden="true">{icone}</span>}
       <span className="metrica-rotulo">{rotulo}</span>
       <strong className="metrica-valor">{typeof valor === "string" ? <NumeroAnimado texto={valor} /> : valor}</strong>
       {detalhe && <span className="metrica-detalhe">{detalhe}</span>}

@@ -1,5 +1,5 @@
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Pencil, Save, Trash2 } from "lucide-react";
+import { Pencil, Save, Search, Trash2 } from "lucide-react";
 import { api, CandidatoMalote, dataBR, dinheiro, Malote as MaloteT, SugestaoMalote, valorBR } from "../api";
 import { Carregando, DataInput, Metrica, Modal, useAviso } from "../components/ui";
 
@@ -264,7 +264,16 @@ export function Malote() {
         )}
       </div>
 
-      <h2 className="titulo-secao">Malotes {pendentes.length ? `· ${pendentes.length} com boletos sem retorno` : ""}</h2>
+      <div className="malote-titulo">
+        <h2 className="titulo-secao">Malotes {pendentes.length ? `· ${pendentes.length} com boletos sem retorno` : ""}</h2>
+        <button className="botao" disabled={!!ocupado} title="Liga sozinho as linhas sem título que têm uma única opção de boleto. Toda importação do RET também faz isso."
+                onClick={async () => {
+                  setOcupado("Procurando os boletos…");
+                  try { avisar("ok", (await api.cpMaloteProcurar()).detalhe); await carregar(); }
+                  catch (e) { avisar("erro", (e as Error).message); } finally { setOcupado(""); }
+                }}><Search size={14} /> Procurar boletos</button>
+      </div>
+      <p className="nota">O retorno é reconhecido sozinho: o boleto que recebe baixa no RET depois do envio conta como pago pelo malote; o relatório da lotérica confirma com o lançamento.</p>
       {malotes.length === 0 && <p className="nota">Nenhum malote registrado.</p>}
       {malotes.map((m) => (
         <div key={m.id} className={`cartao malote ${m.pendentes ? "malote-pendente" : ""}`}>
@@ -300,7 +309,7 @@ export function Malote() {
                           É este? {s.fornecedor} · doc. {s.documento} · baixado {dataBR(s.baixa_ret)}
                         </button>
                       ))}</td>
-                    <td className="mini">{v.voltou ? `voltou · pago ${dataBR(v.data_pagamento)}` : v.situacao_texto || "sem retorno"}</td>
+                    <td className="mini">{v.voltou ? <>voltou · pago {dataBR(v.data_pagamento)}{v.situacao === "pago_malote" ? " · baixa no RET" : ""}</> : v.situacao_texto || "sem retorno"}</td>
                   </tr>
                 ))}
               </tbody>

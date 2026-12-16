@@ -71,7 +71,7 @@ export function Setores({ aoVoltar }: { aoVoltar: () => void }) {
   const cabecalho = (
     <header className="pagina-cab">
       <div className="pagina-titulo">
-        <button className="voltar-dashboard" onClick={aoVoltar}><ArrowLeft size={13} strokeWidth={1.8} /> Dashboard</button>
+        <button className="voltar-dashboard" onClick={aoVoltar}><ArrowLeft size={13} strokeWidth={1.8} /> Visão Executiva</button>
         <h1>Desempenho por Setor</h1>
         <p className="sub">{dados ? `${nomePeriodo(dados.periodo)} · ` : ""}Curva ABC do RET em Mercado, Açougue, Hortifrúti e Padaria{dados?.comparacao.periodo_anterior ? ` · comparado com ${nomePeriodo(dados.comparacao.periodo_anterior).toLowerCase()}` : ""}</p>
       </div>

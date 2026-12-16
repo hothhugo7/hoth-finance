@@ -102,15 +102,16 @@ def ler_curva(conteudo: bytes, nome: str) -> dict:
     titulos = [_sem(x) for x in valores(cab[0])]
     if len(titulos) < 16 or titulos[1] != "CODIGO" or titulos[2] != "PRODUTO" or titulos[9] != "CMV R$" or titulos[10] != "LUCRO R$":
         raise ErroSetores(f"{nome}: as colunas não estão na ordem do Curva ABC do RET.")
+    preenchida = lambda c: c.value is not None and str(c.value).strip() != ""   # .xlsx traz None nas vazias
     linhas, sem_codigo = [], []
     for r in range(cab[0] + 1, len(tabela)):
         row = tabela[r]
-        if len(row) < 13 or not any(str(c.value).strip() for c in row):
+        if len(row) < 13 or not any(preenchida(c) for c in row):
             continue
         codigo = _codigo(row[1])
         if not codigo or codigo.upper() in ("NAN", "NONE", "NULL"):
-            if any(str(c.value).strip() for c in row[2:]):
-                sem_codigo.append(r + 1)
+            if any(preenchida(c) for c in row[2:]):
+                sem_codigo.append((r + 1, row))
             continue
         v = [c.value for c in row]
         try:
@@ -125,6 +126,18 @@ def ler_curva(conteudo: bytes, nome: str) -> dict:
             raise ErroSetores(f"{nome}, linha {r + 1}: valor que não é número ({e}).") from e
     if not linhas:
         raise ErroSetores(f"{nome}: nenhum produto encontrado.")
+    # Linhas de total no fim do relatório (sem código e sem produto; a venda é a soma das linhas): não são produtos.
+    soma = sum(l["venda"] for l in linhas)
+
+    def e_total(row) -> bool:
+        if preenchida(row[2]) and _sem(row[2].value) not in ("", "VENDA", "TOTAL"):
+            return False
+        try:
+            venda = _num(row[5].value)
+        except ValueError:
+            return False
+        return venda is not None and abs(venda - soma) <= max(1.0, soma * 1e-6)
+    sem_codigo = [n for n, row in sem_codigo if not e_total(row)]
     return {"nome": nome, "sha256": hashlib.sha256(conteudo).hexdigest(), "tamanho": len(conteudo), "aba": aba,
             "linha_cabecalho": cab[0] + 1, "linhas": linhas, "sem_codigo": sem_codigo}
 

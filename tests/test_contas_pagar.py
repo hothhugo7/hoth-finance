@@ -80,7 +80,7 @@ def test_conciliacao_regras():
     lancs = [lanc("L1", "Caixa Loja", D(2026, 10, 12), "00025 - ACUCAREIRA BOA VISTA", -580.0, "000111"),
              lanc("L2", "Caixa Loja", D(2026, 10, 9), "00089 - COOPERATIVA HOLAMBRA", -162.16),
              lanc("L3", "Santander", D(2026, 10, 13), "PAGAMENTO DE TITULO", -2453.27),
-             lanc("L4", "Cora", D(2026, 10, 11), "Pix enviado fulano", -777.77),
+             lanc("L4", "Cora", D(2026, 10, 11), "Pix enviado", -777.77),
              lanc("L5", "Santander", D(2026, 10, 10), "PIX", -50.0), lanc("L6", "Caixa Loja", D(2026, 10, 11), "troca", -50.0),
              lanc("L7", "Santander", D(2026, 10, 10), "PIX", -564.47)]
     r = conciliar(c.titulos, lancs, {"L3": "BRF SA"}, c, hoje=D(2026, 10, 26))
@@ -148,7 +148,7 @@ def test_caixa_loja_sem_codigo_casa_pelo_nome_do_fornecedor():
              for i in range(9)]
     lancs.append({"id": "V", "banco": "Caixa Loja", "data": venc, "descricao": "vigilante de rua", "valor": -100.0})
     r = conciliar([titulo], lancs, hoje=dt.date(2026, 10, 27))["T1"]
-    assert (r["situacao"], r["id_lancamento"]) == ("pago_provavel", "V")
+    assert (r["situacao"], r["id_lancamento"]) == ("pago_conferido", "V")   # nome do fornecedor + valor: confere sozinho
 
 
 def _dois_malotes():

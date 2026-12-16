@@ -81,6 +81,8 @@ def main():
     trabalho = RAIZ / "build" / "pyinstaller"
     rodar([PY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", NOME,
            "--icon", str(RAIZ / "hoth" / "assets" / "hoth.ico"),
+           # tela de abertura nativa: aparece no clique, antes de o Python carregar (fecha quando a janela abre)
+           "--splash", str(RAIZ / "packaging" / "splash.png"),
            "--add-data", f"{RAIZ / 'hoth' / 'assets'};hoth/assets",
            "--add-data", f"{RAIZ / 'hoth' / 'web' / 'static'};hoth/web/static",
            "--collect-submodules", "uvicorn", "--hidden-import", "win32timezone",

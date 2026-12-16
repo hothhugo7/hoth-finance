@@ -14,7 +14,7 @@ def candidatos_malote(valor: float, envio: dt.date, titulos: list[dict], resulta
         if abs(float(t["valor"] or 0) - valor) >= 0.005 or t["id"] in ja_escolhidos:
             continue
         sit = resultado.get(t["id"], {}).get("situacao", "")
-        if sit in PAGOS or sit in ("cancelado", "aguardando_fatura"):
+        if sit in PAGOS or sit in ("cancelado", "aguardando_fatura", "substituido"):
             continue
         r = resultado.get(t["id"], {})
         saida.append({"id": t["id"], "fornecedor": t["fornecedor"], "documento": t["documento"],

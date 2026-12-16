@@ -11,13 +11,13 @@ from hoth.comprovantes import Comprovante, casar, extrair  # noqa: E402
 from hoth.leitores import ler_ofx_cora  # noqa: E402
 
 OFX = """OFXHEADER:100
-<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKACCTFROM><ACCTID>42905235</ACCTID></BANKACCTFROM><BANKTRANLIST>
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKACCTFROM><ACCTID>12345678</ACCTID></BANKACCTFROM><BANKTRANLIST>
 <STMTTRN>
 <TRNTYPE>DEBIT</TRNTYPE>
 <DTPOSTED>20260930000000[0:GMT]</DTPOSTED>
 <TRNAMT>-458.15</TRNAMT>
 <FITID>e4be1f0e</FITID>
-<MEMO>Transf Pix enviada - YASMIN SAVOY MENEZES - 524.804.368-96</MEMO>
+<MEMO>Transf Pix enviada - LUCIANA PRADO TEIXEIRA - 123.456.789-09</MEMO>
 </STMTTRN>
 <STMTTRN>
 <TRNTYPE>DEBIT</TRNTYPE>
@@ -34,7 +34,7 @@ def test_ofx_cora_monta_descricao_igual_ao_historico(tmp_path):
     f.write_text(OFX, encoding="utf-8")
     e = ler_ofx_cora(f)
     l1, l2 = e["lancamentos"]  # ordenados por data
-    assert l2["descricao"] == "Transf Pix enviadaYASMIN SAVOY MENEZES" and l2["cpf_cnpj"] == "524.804.368-96"
+    assert l2["descricao"] == "Transf Pix enviadaLUCIANA PRADO TEIXEIRA" and l2["cpf_cnpj"] == "123.456.789-09"
     assert l1["descricao"] == "Pgto QR Code PixAMBEV S.A. - CDD MOGIMIRIM"  # nome com " - " no meio
     assert e["saldo_final"] == 4178.40 and l2["documento"] == "e4be1f0e"
 
@@ -63,12 +63,12 @@ def _h(desc, valor, conta, banco="Santander"):
 
 
 def test_classificador_respeita_sentido_e_factoring():
-    hist = ([_h("PIX RECEBIDO JOYCE CRISTINA", 10, "RECEITA")] +
-            [_h("PIX ENVIADO JOYCE CRISTINA", -10, "TROCA DE CARTÃO")] * 3 +
+    hist = ([_h("PIX RECEBIDO JULIANA CAMPOS", 10, "RECEITA")] +
+            [_h("PIX ENVIADO JULIANA CAMPOS", -10, "TROCA DE CARTÃO")] * 3 +
             [_h("PAGAMENTO DE BOLETO OUTROS BANCOS PETRUS MULTICREDITO FU", -50, "FORNECEDOR EM GERAL")] * 5 +
             [_h(f"PIX RECEBIDO CLIENTE {i}", 5, "RECEITA") for i in range(60)])
     clf = Classificador(hist)
-    r = clf.classificar(_h("PIX RECEBIDO JOYCE CRISTINA", 20, ""))
+    r = clf.classificar(_h("PIX RECEBIDO JULIANA CAMPOS", 20, ""))
     assert r.conta == "RECEITA"
     titulo = _h("PAGAMENTO DE TITULO 4204", -70, "")
     r = clf.classificar(titulo, favorecido="PETRUS MULTICREDITO FUNDO DE INVESTIMENT")
@@ -76,8 +76,8 @@ def test_classificador_respeita_sentido_e_factoring():
 
 
 def test_chave_nome_tolera_corte_e_palavras_juntas():
-    assert chave_nome("MARIA DE LOURDES FORTESBONIN") == chave_nome("MARIA DE LOURDES FORTES BONIN")
-    assert chave_nome("ARTUR GUSTINELI JUNIOR LT")[:12] == chave_nome("ARTUR GUSTINELI JUNIOR LTDA")[:12]
+    assert chave_nome("MARIA DE LOURDES FERREIRASANTOS") == chave_nome("MARIA DE LOURDES FERREIRA SANTOS")
+    assert chave_nome("ARTUR MOREIRA JUNIOR LT")[:12] == chave_nome("ARTUR MOREIRA JUNIOR LTDA")[:12]
 
 
 def test_editor_plano_criar_renomear_mesclar():

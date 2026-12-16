@@ -1,0 +1,106 @@
+/* A entrada noturna conserva o cartão compacto. */
+.entrada-quadro { display: contents; }
+.entrada-titanio { display: none; }
+
+@media screen {
+  :root[data-tema="claro"] #abertura {
+    color: #142133;
+    background: #f7f8fa;
+    font-family: "Hoth Inter", "Segoe UI", sans-serif;
+  }
+  :root[data-tema="claro"] .ab-cartao {
+    border: 1px solid #d0d9e3;
+    background: linear-gradient(143deg, #fff, #eaf0f7 60%, #dde7f1);
+    box-shadow: 0 18px 50px -30px rgb(17 39 51 / 28%);
+  }
+  :root[data-tema="claro"] .ab-sub,
+  :root[data-tema="claro"] .ab-msg,
+  :root[data-tema="claro"] .ab-lema { color: #4c5d70; }
+  :root[data-tema="claro"] .ab-barra { background: #c9d3de; }
+  :root[data-tema="claro"] .ab-barra i { background: linear-gradient(90deg, transparent, #235170, transparent); }
+
+  :root[data-tema="claro"] .entrada {
+    display: flex;
+    overflow: auto;
+    padding: clamp(16px, 4vw, 64px);
+    background: radial-gradient(ellipse at 78% 82%, #dfe7f2, transparent 65%), #f7f8fa;
+    font-family: "Hoth Inter", "Segoe UI", sans-serif;
+  }
+
+  :root[data-tema="claro"] .entrada-quadro {
+    display: grid;
+    grid-template-columns: minmax(305px, .88fr) minmax(0, 1.12fr);
+    width: min(100%, 1056px);
+    margin: auto;
+    overflow: hidden;
+    background-color: #fff;
+    border: 1px solid #d0d9e3;
+    border-radius: 20px;
+    box-shadow: 0 24px 80px -44px rgb(13 27 38 / 45%);
+  }
+
+  :root[data-tema="claro"] .entrada-cartao {
+    width: 100%;
+    min-height: clamp(420px, 65vh, 585px);
+    align-content: center;
+    gap: 18px;
+    padding: clamp(28px, 4.3vw, 66px);
+    background: #fff;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+  :root[data-tema="claro"] .entrada-cartao > .logo,
+  :root[data-tema="claro"] .entrada-cartao > .entrada-lema { display: none; }
+
+  :root[data-tema="claro"] .entrada-titulo {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  :root[data-tema="claro"] .entrada-nome {
+    color: #142133;
+    font: 750 clamp(29px, 3.2vw, 45px)/1.12 "Hoth Manrope", "Segoe UI", sans-serif;
+    letter-spacing: -.055em;
+  }
+  :root[data-tema="claro"] .entrada-sub {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    color: #4c5d70;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .16em;
+  }
+  :root[data-tema="claro"] .entrada-sub::before { content: ""; width: 22px; height: 1px; background: #858d97; }
+  :root[data-tema="claro"] .entrada-usuario { padding: 10px 14px; background: #f3f6fb; border: 1px solid #d0d9e3; }
+  :root[data-tema="claro"] .entrada-usuario.ativo { border-color: #c2cbd6; }
+  :root[data-tema="claro"] .entrada-usuario-texto strong { color: #142133; }
+  :root[data-tema="claro"] .entrada-trocar { color: #235170; }
+  :root[data-tema="claro"] .entrada-campo { gap: 8px; color: #142133; font-weight: 600; }
+  :root[data-tema="claro"] .entrada-campo .campo { height: 44px; padding-inline: 13px; border: 1px solid #c2cbd6; border-radius: 8px; background: white; }
+  :root[data-tema="claro"] .entrada-erro:empty { display: none; }
+  :root[data-tema="claro"] .entrada-cartao .botao.primario { height: 45px; background: #142133; color: #fff; border-radius: 9px; }
+  :root[data-tema="claro"] .entrada-cartao .botao.primario:hover { background: #253b4e; }
+  :root[data-tema="claro"] .entrada-titanio {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(24px, 3.2vw, 50px);
+    background: linear-gradient(0deg, rgb(8 19 30 / 72%), transparent 36%),
+                #0d1b26 url("./assets/hoth/hoth-titanium.webp") no-repeat 70% center / cover;
+  }
+  :root[data-tema="claro"] .entrada-marca-oficial { width: 132px; height: 44px; background: url("./assets/hoth/hoth-logo-horizontal.png") no-repeat left center / contain; }
+  :root[data-tema="claro"] .entrada-assinatura { color: #f7f8fa; font: 550 clamp(18px, 2.2vw, 31px)/1.2 "Hoth Manrope", "Segoe UI", sans-serif; letter-spacing: -.044em; }
+}
+@media screen and (max-width: 760px) {
+  :root[data-tema="claro"] .entrada-quadro { max-width: 470px; grid-template-columns: 1fr; }
+  :root[data-tema="claro"] .entrada-titanio { grid-row: 1; height: clamp(80px, 16vh, 122px); padding: 20px 26px; background-position: center, right 45%; background-size: cover, 70% auto; }
+  :root[data-tema="claro"] .entrada-marca-oficial { width: 100px; }
+  :root[data-tema="claro"] .entrada-assinatura { display: none; }
+  :root[data-tema="claro"] .entrada-cartao { min-height: 0; padding: 25px; gap: 14px; }
+}

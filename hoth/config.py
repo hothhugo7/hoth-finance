@@ -11,8 +11,9 @@ PADRAO = {
     "planilha": str(RAIZ / "Planilha" / "Hoth - Fechamento Financeiro Exemplo 2026.xlsx"),
     "pasta_bkp": str(RAIZ / "BKP"),
     "manter_backups": 60,
-    "pasta_comprovantes": r"\\\\servidor\\financeiro\Comprovantes",
-    "pasta_faturas": r"\\\\servidor\\financeiro\faturas",
+    "pasta_comprovantes": r"\\servidor\financeiro\Comprovantes",
+    "pasta_faturas": r"\\servidor\financeiro\faturas",
+    "pasta_fechamento": r"\\servidor\financeiro",   # central de relatórios: <ano>\NN. Mês\…
 }
 
 

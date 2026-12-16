@@ -1,0 +1,172 @@
+/* ============================================================================================================
+   Tema escuro — preto profundo, titânio brilhante e metal escovado (identidade Hoth).
+   Só na tela (a impressão segue preto e branco). Paridade com o tema claro: cartão do H no Painel, cartões com
+   ícone, logo em placa, fontes Inter/Manrope. Contraste: texto secundário ≥ 6:1 sobre os cartões.
+   ============================================================================================================ */
+@media screen {
+  :root[data-tema="escuro"], :root:not([data-tema]) {
+    --fundo: #050608;
+    --superficie: #0b0d10;
+    --cartao: #0d1014;
+    --cartao-2: #161a20;
+    --borda: rgba(255, 255, 255, 0.075);
+    --borda-forte: rgba(255, 255, 255, 0.16);
+    --texto: #f3f5f7;
+    --texto-2: #c9cfd6;
+    --mudo: #8e98a4;
+    --prata: #dfe4e9;
+    --serie: #e8ecf0;
+    --grade: rgba(255, 255, 255, 0.06);
+    --faixa: rgba(255, 255, 255, 0.035);
+    --passar: rgba(255, 255, 255, 0.032);
+    --raio: 12px;
+    --titanio: linear-gradient(135deg, #fbfcfd 0%, #dde2e7 34%, #9ca5af 58%, #eef1f3 82%, #b9c0c8 100%);
+    --titanio-texto: linear-gradient(180deg, #ffffff 0%, #e4e8ec 48%, #a7b0ba 100%);
+    --primario: var(--titanio);
+    --primario-texto: #07090c;
+    --sombra: 0 18px 40px -26px #000;
+    --luz-fria: rgba(112, 150, 190, 0.12);
+    --fonte-titulo: "Hoth Manrope", "Segoe UI", sans-serif;
+    --grao-escuro: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.9' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.75 0 0 0 0 0.8 0 0 0 0 0.86 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------------------------------------------------------------- tipografia */
+  [data-tema="escuro"] body { font-family: "Hoth Inter", "Segoe UI", sans-serif; }
+  [data-tema="escuro"] :is(h1, h2, h3, .bloco-cab, .metrica-valor, .indicadores strong) { font-family: var(--fonte-titulo); }
+  [data-tema="escuro"] h1 { font-size: clamp(25px, 2vw, 34px); letter-spacing: -0.045em; line-height: 1.15; font-weight: 760; }
+  [data-tema="escuro"] .config-conteudo h1 { font-size: 21px; }
+  [data-tema="escuro"] :is(.num, .metrica-valor, .indicadores strong) { font-variant-numeric: tabular-nums; }
+  [data-tema="escuro"] :focus-visible { outline: 2px solid #dfe4e9; outline-offset: 2px; }
+  [data-tema="escuro"] :is(input, select, textarea) { font-family: inherit; }
+
+  /* ---------------------------------------------------------------- fundo: metal escovado noturno */
+  [data-tema="escuro"] .conteudo {
+    background:
+      radial-gradient(110% 65% at 82% -12%, var(--luz-fria), rgba(0, 0, 0, 0) 60%),
+      radial-gradient(70% 50% at 50% 0%, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0) 70%),
+      radial-gradient(120% 80% at 0% 115%, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0) 60%),
+      repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.016) 0 1px, rgba(255, 255, 255, 0) 1px 3px, rgba(0, 0, 0, 0.12) 3px 4px),
+      var(--grao-escuro),
+      linear-gradient(128deg, #0b0e12 0%, #06080b 45%, #0a0d11 70%, #050608 100%);
+    background-size: auto, auto, auto, auto, 320px 320px, auto;
+    background-attachment: fixed;
+  }
+
+  /* ---------------------------------------------------------------- superfícies: peças de metal escuro */
+  [data-tema="escuro"] :is(.bloco, .cartao, .modal) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 42%), var(--cartao);
+    border-color: var(--borda);
+    border-radius: 12px;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), var(--sombra);
+  }
+  [data-tema="escuro"] .bloco-cab {
+    background: linear-gradient(110deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.008));
+    border-bottom-color: var(--borda);
+    font-weight: 750; font-size: 14px; color: var(--texto);
+  }
+  [data-tema="escuro"] .bloco-cab small { font: 400 11.5px/1.4 "Hoth Inter", sans-serif; color: var(--mudo); }
+  [data-tema="escuro"] .modal { border-color: var(--borda-forte); box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 30px 80px -30px #000; }
+  [data-tema="escuro"] .modal-fundo { background: rgba(2, 3, 5, 0.72); backdrop-filter: blur(3px); }
+
+  /* tabelas */
+  [data-tema="escuro"] .tabela thead th { background-color: #0f1318; color: #aeb7c1; font-weight: 630; border-bottom-color: var(--borda-forte); }
+  [data-tema="escuro"] .tabela tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+  /* campos e botões */
+  [data-tema="escuro"] :is(.campo, .campo-busca) { background: #0a0c10; border-color: rgba(255, 255, 255, 0.11); border-radius: 8px; }
+  [data-tema="escuro"] :is(.campo, .campo-busca):focus-within { border-color: rgba(223, 228, 233, 0.5); }
+  [data-tema="escuro"] .botao { border-radius: 8px; font-weight: 550; background: #10141a; border-color: rgba(255, 255, 255, 0.11); }
+  [data-tema="escuro"] .botao:hover:not(:disabled) { background: #161b22; border-color: rgba(255, 255, 255, 0.2); }
+  [data-tema="escuro"] .botao.primario:not(.perigo) {
+    background: var(--titanio); color: #07090c; border: 0;
+    box-shadow: inset 0 1px #fff, inset 0 -1px rgba(0, 0, 0, 0.25), 0 8px 20px -12px rgba(220, 228, 236, 0.45);
+  }
+  [data-tema="escuro"] .botao.primario:not(.perigo):hover:not(:disabled) { filter: brightness(1.06); background: var(--titanio); }
+  [data-tema="escuro"] .segmentos { border-color: rgba(255, 255, 255, 0.11); border-radius: 8px; background: #0a0c10; }
+  [data-tema="escuro"] .segmentos .ativo { background: var(--titanio); color: #07090c; box-shadow: inset 0 1px #fff; }
+
+  /* ---------------------------------------------------------------- KPIs: números em titânio polido */
+  [data-tema="escuro"] .grade-metricas { border-color: var(--borda); border-radius: 12px; background: var(--borda); }
+  /* titânio sólido com relevo (degradê recortado no texto some no fade dos números e apagaria verde/vermelho) */
+  [data-tema="escuro"] .metrica-valor {
+    font-weight: 740; letter-spacing: -0.04em; color: #eef1f4;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 18px rgba(200, 215, 230, 0.08);
+  }
+  [data-tema="escuro"] .grade-cinco { background: linear-gradient(143deg, #11151b, #0b0e12 54%, #0e1217); gap: 0; box-shadow: inset 0 1px rgba(255, 255, 255, 0.06); }
+  [data-tema="escuro"] .grade-cinco > .metrica { background: transparent; border-inline-end: 1px solid var(--borda); }
+  [data-tema="escuro"] .grade-cinco > .metrica:last-child { border: 0; }
+  [data-tema="escuro"] .grade-cinco .metrica-valor { font-size: clamp(19px, 1.7vw, 27px); }
+  [data-tema="escuro"] .indicadores .ativo { background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 -2px #dfe4e9; }
+  [data-tema="escuro"] .indicadores strong { font-weight: 720; }
+
+  /* cartões do Painel, com ícone */
+  [data-tema="escuro"] .grade-painel {
+    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; overflow: visible; background: transparent; border: 0;
+  }
+  [data-tema="escuro"] .grade-painel > .metrica {
+    position: relative; padding: 13px 15px; gap: 3px; border: 1px solid var(--borda); border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 50%), var(--cartao);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), var(--sombra);
+  }
+  [data-tema="escuro"] .grade-painel .metrica-rotulo { padding-right: 20px; font-weight: 600; }
+  [data-tema="escuro"] .grade-painel .metrica-icone { display: inline-flex; position: absolute; right: 12px; top: 12px; color: #9aa5b1; }
+  [data-tema="escuro"] .grade-painel .metrica-valor { font-size: clamp(20px, 1.7vw, 26px); line-height: 1.3; }
+
+  /* cartão do H no Painel */
+  [data-tema="escuro"] .painel-operacional > .pagina-cab {
+    padding: clamp(18px, 2.2vw, 32px); min-height: 124px; border-radius: 16px; position: relative; isolation: isolate;
+    color: #f7f8fa; background: linear-gradient(105deg, #050709, #0b1219);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 20px 40px -26px #000;
+  }
+  [data-tema="escuro"] .painel-operacional > .pagina-cab::before {
+    content: ""; position: absolute; z-index: -1; inset: 0 7% 0 auto; width: min(52%, 500px);
+    border-radius: inherit; background: url("./assets/hoth/hoth-titanium.webp") center 45% / cover no-repeat;
+    mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  }
+  [data-tema="escuro"] .painel-operacional .painel-contexto { display: block; color: #aebccb; font-size: 11px; font-weight: 580; margin-bottom: 5px; }
+  [data-tema="escuro"] .painel-operacional .linha-planilha { display: none; }
+  [data-tema="escuro"] .painel-fonte { display: block; margin-top: 8px; color: #c4d0dc; font-size: 11px; max-width: 36em; }
+  [data-tema="escuro"] .painel-fonte summary { cursor: pointer; width: fit-content; }
+  [data-tema="escuro"] .painel-fonte :is(code, .link) { color: #e6edf5; }
+  [data-tema="escuro"] .painel-operacional .pagina-cab > .primario { box-shadow: inset 0 1px #fff, 0 10px 24px -14px rgba(220, 228, 236, 0.5); }
+
+  /* ---------------------------------------------------------------- sidebar: preto com filete de titânio */
+  [data-tema="escuro"] .lateral {
+    --cartao: #10141a; --cartao-2: #171c23;
+    background:
+      radial-gradient(90% 35% at 50% 0%, rgba(150, 175, 200, 0.07), rgba(0, 0, 0, 0) 70%),
+      repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.012) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
+      linear-gradient(180deg, #08090c 0%, #040506 100%);
+    border-right: 1px solid transparent;
+    border-image: linear-gradient(180deg, rgba(223, 228, 233, 0.28), rgba(223, 228, 233, 0.05) 45%, rgba(223, 228, 233, 0.14)) 1;
+  }
+  [data-tema="escuro"] .nav-item { font-weight: 520; border-radius: 8px; color: #c3cad2; }
+  [data-tema="escuro"] .nav-item:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+  [data-tema="escuro"] .nav-item.ativo {
+    color: #07090c; background: var(--titanio);
+    box-shadow: inset 0 1px #fff, inset 0 -1px rgba(0, 0, 0, 0.2), 0 6px 16px -10px rgba(220, 228, 236, 0.35);
+  }
+  [data-tema="escuro"] .nav-item.ativo svg { color: #07090c; }
+  [data-tema="escuro"] .nav-titulo { font-size: 10px; letter-spacing: 0.12em; font-weight: 730; color: #76828f; }
+  [data-tema="escuro"] .nav-item .selo { background: rgba(240, 201, 122, 0.14); color: #f0c97a; border-radius: 6px; padding-inline: 5px; }
+  [data-tema="escuro"] .lateral-usuario { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.09); }
+  [data-tema="escuro"] .lateral-rodape { border-top-color: rgba(255, 255, 255, 0.08); }
+  [data-tema="escuro"] .botao-config { background: var(--titanio); color: #07090c; box-shadow: inset 0 1px #fff; }
+  @media (min-width: 901px) {
+    [data-tema="escuro"] .lateral > .logo {
+      flex: none; height: 68px; padding: 0; margin-bottom: 15px; border-radius: 11px;
+      background: url("./assets/hoth/hoth-logo-horizontal.png") 17px center / 136px auto no-repeat,
+        linear-gradient(115deg, #0d1117, #161c24);
+      box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 10px 20px -16px #000;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    [data-tema="escuro"] .lateral > .logo > * { opacity: 0; }
+  }
+  @media (max-width: 1050px) {
+    [data-tema="escuro"] .grade-painel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  [data-tema="escuro"] .conteudo { background-attachment: scroll; }
+}

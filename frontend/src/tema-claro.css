@@ -1,0 +1,196 @@
+@font-face {
+  font-family: "Hoth Inter";
+  src: url("./assets/hoth/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hoth Manrope";
+  src: url("./assets/hoth/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.painel-contexto, .painel-fonte, .metrica-icone { display: none; }
+
+@media screen {
+  :root[data-tema="claro"] {
+    --fundo: #f7f8fa;
+    --superficie: #f3f6fb;
+    --cartao: #fff;
+    --cartao-2: #eaf0f7;
+    --borda: #d0d9e3;
+    --borda-forte: #aebdcb;
+    --texto: #142133;
+    --texto-2: #33475b;
+    --mudo: #4c5d70;
+    --prata: #235170;
+    --serie: #235170;
+    --grade: #dfe7ef;
+    --faixa: #e6edf5;
+    --passar: #f3f6fb;
+    --primario: #0e1b28;
+    --primario-texto: #f7f8fa;
+    --ok: #24785c;
+    --ok-fundo: #e4f2eb;
+    --alerta: #85541a;
+    --alerta-fundo: #faf0de;
+    --erro: #a13e45;
+    --erro-fundo: #f8e9ea;
+    --cor-1: #235170;
+    --cor-2: #95745d;
+    --cor-3: #357565;
+    --cor-4: #8a7133;
+    --raio: 12px;
+    --sombra: 0 8px 24px -18px #18365444;
+    --papel-titanio: linear-gradient(143deg, #f9fbfd, #eaf0f7 54%, #dde7f1);
+    --fonte-titulo: "Hoth Manrope", "Segoe UI", sans-serif;
+  }
+
+  [data-tema="claro"] body { font-family: "Hoth Inter", "Segoe UI", sans-serif; }
+  [data-tema="claro"] :is(h1,h2,h3,.bloco-cab,.metrica-valor,.indicadores strong) { font-family: var(--fonte-titulo); }
+  [data-tema="claro"] h1 { font-size: clamp(25px, 2vw, 34px); letter-spacing: -.045em; line-height: 1.15; font-weight: 760; }
+  [data-tema="claro"] .config-conteudo h1 { font-size: 21px; }
+  [data-tema="claro"] :is(.num,.metrica-valor,.indicadores strong) { font-variant-numeric: tabular-nums; }
+  [data-tema="claro"] :focus-visible { outline: 2px solid #235170; outline-offset: 2px; }
+  [data-tema="claro"] .conteudo { background: linear-gradient(160deg, #edf2f8, transparent 490px), var(--fundo); }
+  [data-tema="claro"] .botao { border-radius: 8px; font-weight: 550; }
+  [data-tema="claro"] .botao.primario:not(.perigo):hover:not(:disabled) { background: #253b4e; }
+  [data-tema="claro"] :is(input, select, textarea) { font-family: inherit; }
+  [data-tema="claro"] :is(.campo,.campo-busca) { border-color: #c2cbd6; border-radius: 8px; }
+  [data-tema="claro"] .segmentos { border-color: var(--borda); border-radius: 8px; }
+  [data-tema="claro"] .segmentos .ativo { background: #20374a; color: white; }
+
+  [data-tema="claro"] .lateral {
+    --cartao: #f3f6fb; --cartao-2: #dfe7f2; --borda: #d0d9e3;
+    --texto: #142133; --texto-2: #33475b; --mudo: #4c5d70; --prata: #235170;
+    background: #fafbfd; border-right-color: #c9d3de;
+  }
+  [data-tema="claro"] .nav-item { font-weight: 520; border-radius: 8px; }
+  [data-tema="claro"] .nav-item:hover { background: #eaf0f7; }
+  [data-tema="claro"] .nav-item.ativo { background: #142a3b; color: #fff; box-shadow: inset 0 1px #ffffff20; }
+  [data-tema="claro"] .nav-titulo { font-size: 10px; letter-spacing: .12em; font-weight: 730; }
+  [data-tema="claro"] .nav-item .selo { background: #f4e9d7; color: #75490b; border-radius: 6px; padding-inline: 5px; }
+  [data-tema="claro"] .lateral-usuario { background: #fff; }
+  [data-tema="claro"] :is(.bloco,.cartao,.modal) { border-color: var(--borda); border-radius: 12px; box-shadow: var(--sombra); }
+  [data-tema="claro"] .bloco-cab { background: linear-gradient(110deg, #fff, #f3f6fb); font-weight: 750; font-size: 14px; }
+  [data-tema="claro"] .bloco-cab small { font: 400 11.5px/1.4 "Hoth Inter", sans-serif; }
+  [data-tema="claro"] .tabela thead th { color: #344a5d; background-color: #f1f5fa; font-weight: 630; }
+  [data-tema="claro"] .grade-metricas { border-color: #c9d3de; }
+  [data-tema="claro"] .grade-cinco { background: var(--papel-titanio); gap: 0; box-shadow: inset 0 1px #fff; }
+  [data-tema="claro"] .grade-cinco > .metrica { background: transparent; border-inline-end: 1px solid #c4d0dd; }
+  [data-tema="claro"] .grade-cinco > .metrica:last-child { border: 0; }
+  [data-tema="claro"] .metrica-valor { font-weight: 740; letter-spacing: -.04em; }
+  [data-tema="claro"] .grade-cinco .metrica-valor { font-size: clamp(19px,1.7vw,27px); }
+  [data-tema="claro"] .indicadores .ativo { background: #eaf0f7; box-shadow: inset 0 -2px #235170; }
+  [data-tema="claro"] .indicadores strong { font-weight: 720; }
+  [data-tema="claro"] .grade-painel {
+    grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; overflow: visible;
+    background: transparent; border: 0;
+  }
+  [data-tema="claro"] .grade-painel > .metrica {
+    position: relative; padding: 13px 15px; gap: 3px; background: #fff;
+    border: 1px solid var(--borda); border-radius: 12px; box-shadow: var(--sombra);
+  }
+  [data-tema="claro"] .grade-painel .metrica-rotulo { padding-right: 20px; font-weight: 600; }
+  [data-tema="claro"] .grade-painel .metrica-icone { display: inline-flex; position: absolute; right: 12px; top: 12px; color: #526d83; }
+  [data-tema="claro"] .grade-painel .metrica-valor { font-size: clamp(20px,1.7vw,26px); line-height: 1.3; }
+
+  [data-tema="claro"] .painel-operacional > .pagina-cab {
+    padding: clamp(18px,2.2vw,32px); min-height: 124px; border-radius: 16px;
+    position: relative; isolation: isolate;
+    color: #f7f8fa; background: linear-gradient(105deg,#0d1b26,#102230);
+    box-shadow: 0 10px 22px -15px #14213399;
+  }
+  [data-tema="claro"] .painel-operacional > .pagina-cab::before {
+    content: ""; position: absolute; z-index: -1; inset: 0 7% 0 auto; width: min(52%, 500px);
+    border-radius: inherit; background: url("./assets/hoth/hoth-titanium.webp") center 45% / cover no-repeat;
+    mask-image: linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);
+  }
+  [data-tema="claro"] .painel-operacional .painel-contexto { display: block; color:#c2d1df; font-size: 11px; font-weight: 580; margin-bottom: 5px; }
+  [data-tema="claro"] .painel-operacional .linha-planilha { display: none; }
+  [data-tema="claro"] .painel-fonte { display: block; margin-top: 8px; color: #d4dfe9; font-size: 11px; max-width: 36em; }
+  [data-tema="claro"] .painel-fonte summary { cursor: pointer; width: fit-content; }
+  [data-tema="claro"] .painel-fonte :is(code,.link) { color: #e6edf5; }
+  [data-tema="claro"] .painel-operacional .pagina-cab > .primario {
+    color: #111d2b; border: 1px solid #f5f8fb; background: linear-gradient(#f6f8fa,#d8e0e9); box-shadow: inset 0 1px #fff;
+  }
+  [data-tema="claro"] .painel-operacional .pagina-cab > .primario:hover:not(:disabled) { background: #fff; }
+  @media (min-width: 901px) {
+    [data-tema="claro"] .lateral > .logo {
+      flex: none; height: 68px; padding: 0; margin-bottom: 15px; border-radius: 11px;
+      background: url("./assets/hoth/hoth-logo-horizontal.png") 17px center / 136px auto no-repeat, linear-gradient(115deg,#0d1b26,#182e3f);
+    }
+    [data-tema="claro"] .lateral > .logo > * { opacity: 0; }
+  }
+  @media (max-width: 1050px) {
+    [data-tema="claro"] .grade-painel { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+   Ajuste 02/12 — sidebar escura (grafite do cartão do H) e fundo em titânio escovado em todas as telas.
+   A textura imita o H: prata com riscos finos na diagonal, luz suave no alto e grão leve. Cartões seguem brancos.
+   ------------------------------------------------------------------------------------------------------------ */
+@media screen {
+  :root[data-tema="claro"] {
+    --titanio-grao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.52 0 0 0 0 0.55 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* fundo atrás dos cartões: titânio escovado (fixo enquanto a tela rola) */
+  [data-tema="claro"] .conteudo {
+    background:
+      radial-gradient(120% 70% at 78% -8%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 58%),
+      radial-gradient(90% 60% at 8% 110%, rgba(16, 34, 48, 0.16), rgba(16, 34, 48, 0) 60%),
+      repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.22) 0 1px, rgba(255, 255, 255, 0) 1px 3px, rgba(30, 40, 52, 0.035) 3px 4px),
+      var(--titanio-grao),
+      linear-gradient(128deg, #eef1f4 0%, #cfd5dc 34%, #e6eaee 52%, #bfc6ce 78%, #d7dce2 100%);
+    background-size: auto, auto, auto, 320px 320px, auto;
+    background-attachment: fixed;
+  }
+  [data-tema="claro"] .conteudo .pagina:not(.painel-operacional) > .pagina-cab h1 { color: #0f1d2b; }
+
+  /* cartões sobre o metal: brancos, borda prata e sombra um pouco mais funda para destacar do fundo */
+  [data-tema="claro"] :is(.bloco, .cartao, .grade-painel > .metrica, .grade-metricas, .consulta-filtros, .config-abas) {
+    border-color: rgba(150, 162, 176, 0.55);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 14px 28px -20px rgba(15, 29, 43, 0.55);
+  }
+
+  /* sidebar escura: grafite do cartão do H, com o mesmo brilho metálico discreto */
+  [data-tema="claro"] .lateral {
+    --cartao: #1a2c3b; --cartao-2: #213a4d; --borda: rgba(255, 255, 255, 0.10); --borda-forte: rgba(255, 255, 255, 0.18);
+    --texto: #f2f5f8; --texto-2: #c6d0da; --mudo: #8fa1b2; --prata: #dfe6ed; --superficie: #12212e;
+    color: var(--texto-2);
+    background:
+      radial-gradient(80% 40% at 50% 0%, rgba(160, 190, 215, 0.10), rgba(160, 190, 215, 0) 70%),
+      repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.018) 0 1px, rgba(255, 255, 255, 0) 1px 3px),
+      linear-gradient(180deg, #0f1e2a 0%, #0b1720 100%);
+    border-right-color: #050b10;
+  }
+  [data-tema="claro"] .nav-item { color: var(--texto-2); }
+  [data-tema="claro"] .nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+  [data-tema="claro"] .nav-item.ativo {
+    color: #0f1d2b; background: linear-gradient(115deg, #f4f6f8, #c9d1d9); box-shadow: inset 0 1px #fff, 0 6px 14px -10px #000;
+  }
+  [data-tema="claro"] .nav-item.ativo svg { color: #0f1d2b; }
+  [data-tema="claro"] .nav-titulo { color: #7f93a6; }
+  [data-tema="claro"] .nav-item .selo { background: rgba(233, 196, 128, 0.16); color: #f0c97a; }
+  [data-tema="claro"] .lateral-usuario { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.10); color: var(--texto); }
+  [data-tema="claro"] .lateral-rodape { border-top-color: rgba(255, 255, 255, 0.10); }
+  [data-tema="claro"] .lateral-empresa strong { color: #f2f5f8; }
+  [data-tema="claro"] .lateral-empresa span { color: #8fa1b2; }
+  [data-tema="claro"] .lateral :is(.icone, .troca-tema) { color: #a9b7c4; }
+  [data-tema="claro"] .lateral :is(.icone, .troca-tema):hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+  [data-tema="claro"] .botao-config { background: linear-gradient(135deg, #f1f3f5, #b8bdc4); color: #0f1d2b; }
+  [data-tema="claro"] .lateral ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); }
+  @media (min-width: 901px) {
+    [data-tema="claro"] .lateral > .logo {
+      background: url("./assets/hoth/hoth-logo-horizontal.png") 17px center / 136px auto no-repeat,
+        linear-gradient(115deg, #13283a, #1d3547);
+      box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 10px 20px -16px #000;
+    }
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  [data-tema="claro"] .conteudo { background-attachment: scroll; }
+}

@@ -33,6 +33,7 @@ MARCAS = {
     "aguardando_fatura": "Aguardando fatura (cartão de crédito)",
     "pago_fora": "Pago fora (baixa manual)",
     "cancelado": "Cancelado",
+    "substituido": "Substituído (o mesmo boleto reimportado com outro texto)",
 }
 
 COLUNAS_TITULO = [
@@ -411,6 +412,51 @@ def aplicar_importacao_pagas(carteira: Carteira, lido: dict, classificar=None, h
 
 
 # ------------------------------------------------------------------------------------------- malotes
+def _compativel(a, b) -> bool:
+    """O RET corta o texto em tamanhos diferentes entre exportações: um é o começo do outro."""
+    a, b = chave(str(a or "")), chave(str(b or ""))
+    return a.startswith(b) or b.startswith(a)
+
+
+def gemeos(titulos: list[dict]) -> dict:
+    """{id do registro antigo: id do atual} para o mesmo boleto gravado duas vezes porque o RET exportou o documento ou
+    a duplicata com outro corte ("MENSALIDADE" x "MENSALIDAD"). O antigo já saiu do RET; o atual continua nele."""
+    grupos = {}
+    for t in titulos:
+        if t.get("marca") == "substituido":
+            continue
+        k = (t.get("codigo"), str(t.get("parcela")), t.get("compra"), t.get("vencimento"), round(float(t.get("valor") or 0), 2))
+        grupos.setdefault(k, []).append(t)
+    saida = {}
+    for ts in grupos.values():
+        atuais = [t for t in ts if t.get("no_ret") != "Não"]
+        velhos = [t for t in ts if t.get("no_ret") == "Não" and not isinstance(t.get("baixa_ret"), dt.date)]
+        if len(atuais) != 1:
+            continue
+        a = atuais[0]
+        for v in velhos:
+            if _compativel(v.get("documento"), a.get("documento")) and _compativel(v.get("duplicata"), a.get("duplicata")):
+                saida[v["id"]] = a["id"]
+    return saida
+
+
+def migrar_gemeos(carteira: Carteira) -> int:
+    """Passa o malote, a marcação e a observação do registro antigo para o atual e marca o antigo como substituído."""
+    mapa = gemeos(carteira.titulos)
+    por = carteira.por_id()
+    for velho, atual in mapa.items():
+        v, a = por[velho], por[atual]
+        for linha in carteira.malote_valores:
+            if linha.get("titulo") == velho:
+                linha["titulo"] = atual
+        if v.get("marca") and not a.get("marca"):
+            a["marca"], a["lancamento_confirmado"] = v["marca"], v.get("lancamento_confirmado", "")
+        if v.get("observacao") and not a.get("observacao"):
+            a["observacao"] = v["observacao"]
+        v["marca"], v["lancamento_confirmado"] = "substituido", ""
+    return len(mapa)
+
+
 def novo_id_malote(carteira: Carteira, envio: dt.date) -> str:
     base = f"M{envio:%Y%m%d}"
     usados = {str(m["id"]) for m in carteira.malotes}
@@ -425,12 +471,13 @@ def titulos_em_malote(carteira: Carteira) -> dict:
     return {v["titulo"]: v["malote"] for v in carteira.malote_valores if v.get("titulo")}
 
 
-def sugestoes_malote(carteira: Carteira, dias=(-3, 15), limite: int = 5) -> dict:
+def sugestoes_malote(carteira: Carteira, dias=(-3, 15), limite: int = 5, excluir: set | frozenset = frozenset()) -> dict:
     """Para cada linha de malote sem título: boletos baixados no RET com o mesmo valor perto do envio, ainda em
     nenhum malote. {(malote, ordem): [títulos]}, do mais próximo do envio para o mais distante."""
     envio = {m["id"]: m["envio"] for m in carteira.malotes}
     em_malote = titulos_em_malote(carteira)
-    baixados = [t for t in carteira.titulos if isinstance(t.get("baixa_ret"), dt.date) and t["id"] not in em_malote]
+    baixados = [t for t in carteira.titulos if isinstance(t.get("baixa_ret"), dt.date) and t["id"] not in em_malote
+                and t["id"] not in excluir and t.get("marca") != "cancelado"]
     saida = {}
     for v in carteira.malote_valores:
         data = envio.get(v["malote"])
@@ -442,6 +489,23 @@ def sugestoes_malote(carteira: Carteira, dias=(-3, 15), limite: int = 5) -> dict
         if cands:
             saida[(v["malote"], v["ordem"])] = cands[:limite]
     return saida
+
+
+def ligar_automatico(carteira: Carteira, excluir: set | frozenset = frozenset()) -> list[tuple[str, int, str]]:
+    """Liga sozinho as linhas de malote sem título que têm UMA única opção (mesmo valor, baixa no RET perto do envio)
+    e cujo boleto não é opção de nenhuma outra linha. `excluir`: títulos já pagos por outro meio (extrato/comprovante).
+    Devolve [(malote, ordem, título)] ligados."""
+    sug = sugestoes_malote(carteira, excluir=excluir)
+    quantas = {}
+    for cands in sug.values():
+        for t in cands:
+            quantas[t["id"]] = quantas.get(t["id"], 0) + 1
+    ligados = []
+    for (mid, ordem), cands in sorted(sug.items()):
+        if len(cands) == 1 and quantas[cands[0]["id"]] == 1:
+            ligar_linha_malote(carteira, mid, ordem, cands[0]["id"])
+            ligados.append((mid, ordem, cands[0]["id"]))
+    return ligados
 
 
 def ligar_linha_malote(carteira: Carteira, mid: str, ordem: int, titulo: str) -> dict:

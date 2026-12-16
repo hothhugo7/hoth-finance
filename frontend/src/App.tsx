@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight, ChartNoAxesColumn, ClipboardPaste, CreditCard, FileSpreadsheet, FileUp, LayoutDashboard, Mail, LogOut, Moon, ReceiptText, Rows3, Settings, SlidersHorizontal, Sun, TrendingUp, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, FolderInput, ChartNoAxesColumn, ClipboardPaste, CreditCard, FileSpreadsheet, FileUp, LayoutDashboard, Mail, LogOut, Moon, ReceiptText, Rows3, Settings, SlidersHorizontal, Sun, TrendingUp, TriangleAlert } from "lucide-react";
 import { api, Estado, Pendencias, Tema } from "./api";
 import { fecharAbertura, useAcesso } from "./acesso";
 import { Avatar } from "./components/Avatar";
@@ -12,6 +12,7 @@ import { Dfc } from "./pages/Dfc";
 import { IdKpi, KPIS, Kpis } from "./pages/Kpis";
 import { Importar } from "./pages/Importar";
 import { ColarCaixa } from "./pages/ColarCaixa";
+import { CentralRelatorios } from "./pages/CentralRelatorios";
 import { ContasPagar } from "./pages/ContasPagar";
 import { Malote } from "./pages/Malote";
 import { FaturaCartao } from "./pages/FaturaCartao";
@@ -19,20 +20,21 @@ import { CashFlowForecasting } from "./pages/FluxoCaixa";
 import { Lancamentos } from "./pages/Lancamentos";
 import { Configuracoes, SECOES, SecaoConfig } from "./pages/Configuracoes";
 
-export type Pagina = "painel" | "dashboard" | "dre" | "dfc" | "forecast" | "kpis" | "projecoes" | "importar" | "caixa" | "pagar" | "malote" | "cartao" | "lancamentos" | "config";
+export type Pagina = "painel" | "dashboard" | "dre" | "dfc" | "forecast" | "kpis" | "projecoes" | "importar" | "caixa" | "central" | "pagar" | "malote" | "cartao" | "lancamentos" | "config";
 
 const GRUPOS: { titulo: string; itens: { id: Pagina; rotulo: string; icone: typeof FileUp }[] }[] = [
   { titulo: "", itens: [
     { id: "painel", rotulo: "Painel", icone: LayoutDashboard },
-    { id: "dashboard", rotulo: "Dashboard", icone: ChartNoAxesColumn },
+    { id: "dashboard", rotulo: "Visão Executiva", icone: ChartNoAxesColumn },
     { id: "dre", rotulo: "DRE Gerencial", icone: FileSpreadsheet },
     { id: "dfc", rotulo: "DFC", icone: ArrowLeftRight },
     { id: "forecast", rotulo: "Cash Flow Forecasting", icone: TrendingUp },
-    { id: "projecoes", rotulo: "Planejamento DRE", icone: SlidersHorizontal },
+    { id: "projecoes", rotulo: "Controladoria", icone: SlidersHorizontal },
   ] },
   { titulo: "Entrada de dados", itens: [
     { id: "importar", rotulo: "Importar extrato", icone: FileUp },
     { id: "caixa", rotulo: "Colar Caixa Loja", icone: ClipboardPaste },
+    { id: "central", rotulo: "Relatórios do mês", icone: FolderInput },
   ] },
   { titulo: "Contas", itens: [
     { id: "pagar", rotulo: "Contas a Pagar", icone: ReceiptText },
@@ -52,10 +54,11 @@ type Rota = { pagina: Pagina; secao: SecaoConfig; planejamento: SecaoPlanejament
 
 function rotaDaUrl(): Rota {
   const [p, s] = window.location.hash.replace("#/", "").split("?")[0].split("/");
-  const base: Rota = { pagina: "painel", secao: "categorias-fluxo", planejamento: "painel", kpi: null };
+  const base: Rota = { pagina: "painel", secao: "categorias-fluxo", planejamento: "orcamento", kpi: null };
   if (ANTIGOS[p]) return { ...base, pagina: "config", secao: ANTIGOS[p] };
   if (p === "config") return { ...base, pagina: "config", secao: SECOES.some((x) => x.id === s) ? (s as SecaoConfig) : "categorias-fluxo" };
   // #/projecoes (endereço antigo, sem aba) abre os Ajustes DRE, que era o que essa tela fazia
+  if (p === "projecoes" && s === "painel") return { ...base, pagina: "kpis", kpi: "orcado" };   // o orçado × realizado foi para os KPIs
   if (p === "projecoes") return { ...base, pagina: "projecoes", planejamento: SECOES_PLANEJAMENTO.some((x) => x.id === s) ? (s as SecaoPlanejamento) : "ajustes" };
   // endereços antigos: Fluxo de Caixa virou DFC (realizado) e Cash Flow Forecasting (projetado); os dashboards foram para KPI's
   if (p === "fluxo") return { ...base, pagina: s === "realizado" ? "dfc" : "forecast" };
@@ -69,14 +72,14 @@ const hashDa = (r: Rota) => r.pagina === "config" ? `#/config/${r.secao}` : r.pa
   : r.pagina === "kpis" ? `#/kpis${r.kpi ? `/${r.kpi}` : ""}` : `#/${r.pagina}`;
 
 // Perfil Consulta: sem as telas que existem para gravar (entrada de dados, contas, planejamento, forecasting).
-const SO_ADMIN: Pagina[] = ["importar", "caixa", "pagar", "malote", "cartao", "projecoes", "forecast"];
+const SO_ADMIN: Pagina[] = ["importar", "caixa", "central", "pagar", "malote", "cartao", "projecoes", "forecast"];
 
 export default function App() {
   const [rota, setRota] = useState(rotaDaUrl());
   const [estado, setEstado] = useState<Estado | null>(null);
   const [contas, setContas] = useState<string[]>([]);
   const [pendencias, setPendencias] = useState<Pendencias | null>(null);
-  const [tema, setTema] = useState<Tema>("escuro");
+  const [tema, setTema] = useState<Tema>(() => document.documentElement.dataset.tema === "claro" ? "claro" : "escuro");
   const avisar = useAviso();
   const { ativo: comAcesso, usuario, podeGravar, sair, versaoFoto } = useAcesso();
   const pagina = !podeGravar && SO_ADMIN.includes(rota.pagina) ? "painel" : rota.pagina;
@@ -96,7 +99,16 @@ export default function App() {
 
   // Refeito ao trocar de tela: importar, ligar malote ou confirmar pagamento mudam as contagens.
   useEffect(() => {
-    api.pendencias().then(setPendencias).catch(() => setPendencias(null));
+    let vivo = true;
+    let espera: ReturnType<typeof setTimeout>;
+    // o contas a pagar é calculado em segundo plano na abertura: enquanto isso, pede de novo a cada 4 s
+    const pedir = () => api.pendencias().then((p) => {
+      if (!vivo) return;
+      setPendencias(p);
+      if (p.carregando) espera = setTimeout(pedir, 4000);
+    }).catch(() => vivo && setPendencias(null));
+    pedir();
+    return () => { vivo = false; clearTimeout(espera); };
   }, [pagina]);
 
   useEffect(() => {
@@ -194,6 +206,7 @@ export default function App() {
         {pagina === "projecoes" && <Planejamento secao={rota.planejamento} ir={(s) => mudarRota({ ...rota, planejamento: s })} />}
         {pagina === "importar" && <Importar contas={contas} aoGravar={atualizar} />}
         {pagina === "caixa" && <ColarCaixa contas={contas} aoGravar={atualizar} />}
+        {pagina === "central" && <CentralRelatorios aoGravar={atualizar} />}
         {pagina === "pagar" && <ContasPagar />}
         {pagina === "malote" && <Malote />}
         {pagina === "cartao" && <FaturaCartao contas={contas} aoGravar={atualizar} />}

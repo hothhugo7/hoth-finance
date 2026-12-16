@@ -1,9 +1,10 @@
 import { useAcesso } from "../acesso";
 import { useEffect, useState } from "react";
-import { ChevronRight, ClipboardPaste, ExternalLink, FileUp, Rows3 } from "lucide-react";
+import { Archive, ArrowLeftRight, CircleHelp, History, ChevronRight, ClipboardPaste, ExternalLink, FileUp, Rows3 } from "lucide-react";
 import { api, dataBR, dinheiro, Estado, MESES_CURTOS, MESES_NOMES, percentual, Pendencias, Resultados, valorCurto } from "../api";
 import { Grafico } from "../components/Grafico";
 import { Fechamento } from "../components/Fechamento";
+import { Checklist } from "../components/Checklist";
 import { Carregando, Metrica, useAviso } from "../components/ui";
 import type { Pagina } from "../App";
 
@@ -41,31 +42,30 @@ export function Painel({ estado, pendencias, ir }: { estado: Estado | null; pend
   const valor = (m: Resultados["meses"][number], k: Chave) => (k === "cmv" || k === "impostos" ? Math.abs(m[k]) : m[k]);
   const rotulos = meses.map((m) => MESES_CURTOS[m.mes - 1]);
   const nomes = meses.map((m) => `${MESES_NOMES[m.mes - 1]} de ${dados!.ano}`);
-  const sit = (s: string) => pendencias?.situacoes.find((x) => x.situacao === s);
-  const fila: { qtd?: number; nome: string; detalhe: string; destino: Pagina; alerta?: boolean }[] = [
-    { qtd: sit("vencido")?.quantidade ?? 0, nome: "Vencidos em aberto", detalhe: `R$ ${dinheiro(sit("vencido")?.valor ?? 0)}`, destino: "pagar", alerta: true },
-    { qtd: sit("pago_provavel")?.quantidade ?? 0, nome: "Pagos prováveis para confirmar", detalhe: `R$ ${dinheiro(sit("pago_provavel")?.valor ?? 0)}`, destino: "pagar" },
-    { qtd: pendencias?.para_ligar ?? 0, nome: "Linhas de malote para ligar", detalhe: "boletos sugeridos pelo RET", destino: "malote" },
-    { qtd: sit("baixado_sem_prova")?.quantidade ?? 0, nome: "Baixados no RET sem prova", detalhe: `R$ ${dinheiro(sit("baixado_sem_prova")?.valor ?? 0)}`, destino: "pagar" },
-  ];
 
   return (
-    <section className="pagina">
+    <section className="pagina painel-operacional">
       <header className="pagina-cab">
         <div className="pagina-titulo">
+          <span className="painel-contexto">{estado.empresa} · Exercício {estado.ano}</span>
           <h1>Painel</h1>
           <p className="sub linha-planilha"><span>{estado.fonte === "banco" ? "Banco de dados:" : "Planilha em uso:"}</span> <code>{estado.planilha}</code>
             {podeGravar && estado.fonte !== "banco" && <button className="link" onClick={abrir}><ExternalLink size={12} aria-hidden="true" /> Abrir planilha</button>}</p>
+          <details className="painel-fonte">
+            <summary>{estado.fonte === "banco" ? "Banco de dados em uso" : "Planilha em uso"}</summary>
+            <code>{estado.planilha}</code>
+            {podeGravar && estado.fonte !== "banco" && <button className="link" onClick={abrir}>Abrir planilha</button>}
+          </details>
         </div>
         {podeGravar && <button className="botao primario" onClick={() => ir("importar")}><FileUp size={16} /> Importar extrato</button>}
       </header>
 
       <div className="grade-metricas grade-painel">
-        <Metrica rotulo="Lançamentos" valor={estado.lancamentos.toLocaleString("pt-BR")} detalhe={`ano ${estado.ano}`} />
-        <Metrica rotulo="Sem classificação" valor={estado.pendentes} tom={estado.pendentes ? "alerta" : "ok"}
+        <Metrica icone={<ArrowLeftRight size={16} />} rotulo="Lançamentos" valor={estado.lancamentos.toLocaleString("pt-BR")} detalhe={`ano ${estado.ano}`} />
+        <Metrica icone={<CircleHelp size={16} />} rotulo="Sem classificação" valor={estado.pendentes} tom={estado.pendentes ? "alerta" : "ok"}
                  detalhe={`R$ ${dinheiro(estado.pendentes_valor)}`} />
-        <Metrica rotulo="Última importação" valor={ult ? dataBR(ult[0]).slice(0, 10) : "—"} detalhe={ult ? ult[2] : "nenhuma ainda"} />
-        <Metrica rotulo="Versões guardadas" valor={estado.backups} detalhe={estado.fonte === "banco" ? "espelho do banco" : "pasta BKP"} />
+        <Metrica icone={<History size={16} />} rotulo="Última importação" valor={ult ? dataBR(ult[0]).slice(0, 10) : "—"} detalhe={ult ? ult[2] : "nenhuma ainda"} />
+        <Metrica icone={<Archive size={16} />} rotulo="Versões guardadas" valor={estado.backups} detalhe={estado.fonte === "banco" ? "espelho do banco" : "pasta BKP"} />
       </div>
 
       <Fechamento aoMudar={() => window.dispatchEvent(new Event("hoth:atualizar"))} />
@@ -102,17 +102,7 @@ export function Painel({ estado, pendencias, ir }: { estado: Estado | null; pend
             </>
           )}
         </div>
-        <div className="bloco">
-          <div className="bloco-cab">Precisa de você<small>hoje</small></div>
-          {!pendencias && <div className="bloco-corpo"><Carregando texto="Verificando pendências…" /></div>}
-          {pendencias && fila.map((f) => (
-            <button key={f.nome} className="fila-item" onClick={() => ir(f.destino)}>
-              <strong className={f.alerta && f.qtd ? "alerta" : ""}>{f.qtd}</strong>
-              <span>{f.nome}<small>{f.detalhe}</small></span>
-              <ChevronRight size={15} />
-            </button>
-          ))}
-        </div>
+        <Checklist ir={ir} atualizado={estado.lancamentos} />
       </div>
 
       <div className="duas-colunas painel-rodape">

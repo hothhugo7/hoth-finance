@@ -65,7 +65,7 @@ export function Dashboard({ pendencias, aoVerKpis }: { pendencias: Pendencias | 
   return (
     <section className="pagina">
       <header className="pagina-cab">
-        <div className="pagina-titulo"><h1>Dashboard</h1><p className="sub">{texto}</p></div>
+        <div className="pagina-titulo"><h1>Visão Executiva</h1><p className="sub">{texto}</p></div>
         <button className="botao-kpi" onClick={aoVerKpis} title="Desempenho por setor (Curva ABC do RET)">Ver KPIs <ArrowRight size={13} strokeWidth={1.8} /></button>
         <div className="filtro-periodo">
           <FiltroPeriodo padrao={meses.length} compacto />

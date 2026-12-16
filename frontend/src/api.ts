@@ -161,6 +161,7 @@ export interface ContasDespesas {
 export interface Pendencias {
   situacoes: { situacao: string; texto: string; quantidade: number; valor: number }[];
   para_ligar: number;
+  carregando?: boolean;
 }
 
 export interface Sugestao {
@@ -304,7 +305,7 @@ export interface Malote {
   valor_pendente: number;
   dias: number | null;
   valores: { valor: number; titulo: string; observacao: string; fornecedor: string; vencimento: string | null;
-    documento: string; parcela: string | number; situacao_texto: string; voltou: boolean; data_pagamento: string | null;
+    documento: string; parcela: string | number; situacao?: string; situacao_texto: string; voltou: boolean; data_pagamento: string | null;
     ordem: number; sugestoes: SugestaoMalote[] }[];
   para_ligar: number;
 }
@@ -501,6 +502,13 @@ export const api = {
   caixaGravar: (linhas: LinhaCaixa[]) =>
     req<{ gravados: number; duplicados_ignorados: number; detalhe: string; backup: string | null }>(
       "/api/caixa/gravar", json({ linhas })),
+  cpHoje: () => req<CpHoje>("/api/cp/hoje"),
+  cpConferencia: (arquivo: File) => {
+    const f = new FormData();
+    f.append("arquivo", arquivo);
+    return req<{ detalhe: string; novos_pagos: number }>("/api/cp/conferencia", { method: "POST", body: f });
+  },
+  cpConferenciaLimpar: () => req<{ detalhe: string }>("/api/cp/conferencia/limpar", { method: "POST" }),
   cpTitulos: (p: Record<string, string>) =>
     req<ListaTitulos>(`/api/cp/titulos?${new URLSearchParams(Object.entries(p).filter(([, v]) => v))}`),
   cpPrevia: (arquivo: File) => {
@@ -508,6 +516,8 @@ export const api = {
     f.append("arquivo", arquivo);
     return req<PreviaRet>("/api/cp/previa", { method: "POST", body: f });
   },
+  cpDia: () => req<CpDia>("/api/cp/dia"),
+  cpBuscar: (q: string) => req<{ itens: (TituloDia & { situacao: string })[] }>(`/api/cp/buscar?q=${encodeURIComponent(q)}`),
   cpImportar: (token: string) => req<{ detalhe: string; backup: string | null }>("/api/cp/importar", json({ token })),
   cpMarcar: (ids: string[], marca: string, observacao = "", lancamento = "") =>
     req<{ alterados: number }>("/api/cp/marcar", json({ ids, marca, observacao, lancamento })),
@@ -523,6 +533,7 @@ export const api = {
   cpLigarMalote: (malote: string, ordem: number, titulo: string) =>
     req<{ detalhe: string }>("/api/cp/malote/ligar", json({ malote, ordem, titulo, conferido: true })),
   cpMalotes: () => req<Malote[]>("/api/cp/malotes"),
+  cpMaloteProcurar: () => req<{ detalhe: string; ligados: number }>("/api/cp/malote/procurar", { method: "POST" }),
   resultados: () => req<Resultados>("/api/resultados"),
   pendencias: () => req<Pendencias>("/api/pendencias"),
   ajustes: () => req<PainelAjustes>("/api/ajustes"),
@@ -574,6 +585,18 @@ export const api = {
   faturaGravar: (token: string, escolhas: Record<string, string>) =>
     req<{ detalhe: string; backup: string; aviso_fluxo: string }>("/api/fatura/gravar", json({ token, escolhas })),
   faturaDesfazer: (id: string) => req<{ detalhe: string; backup: string }>("/api/fatura/desfazer", json({ id })),
+  checklist: () => req<Checklist>("/api/checklist"),
+  central: (mes?: number) => req<Central>(`/api/central${mes ? `?mes=${mes}` : ""}`),
+  centralSetores: (mes: number) => req<{ detalhe: string }>("/api/central/setores", json({ mes })),
+  centralImportar: (mes: number, tipo: string, arquivos: File[]) => {
+    const f = new FormData();
+    f.append("mes", String(mes));
+    f.append("tipo", tipo);
+    for (const a of arquivos) f.append("arquivos", a);
+    return req<{ detalhe: string; arquivos: string[]; resumo: Record<string, unknown>; aviso: string }>("/api/central/importar", { method: "POST", body: f });
+  },
+  marcarChecklist: (tipo: "dia" | "mes", periodo: string, id: string, feito: boolean) =>
+    req<{ ok: boolean }>("/api/checklist/marcar", json({ tipo, periodo, id, feito })),
   sessao: () => req<EstadoSessao>("/api/sessao"),
   entrar: (nome: string, senha: string) => req<{ nome: string; perfil: string }>("/api/sessao/entrar", json({ nome, senha })),
   primeiroAdmin: (nome: string, senha: string) => req<{ nome: string; perfil: string }>("/api/sessao/primeiro-admin", json({ nome, senha })),
@@ -683,3 +706,45 @@ export type RelatorioValidacao = {
 };
 
 export type EstadoTroca = { fonte: "planilha" | "banco"; banco: string; planilha: string; ok: boolean; motivos: string[]; relatorio: ResumoRelatorio | null };
+
+export type ItemChecklist = { id: string; titulo: string; detalhe: string; feito: boolean; automatico: boolean; destino: string };
+export type ListaChecklist = { titulo: string; itens: ItemChecklist[]; feitos: number; total: number; mes?: string };
+export type Checklist = { dia: string; parcial?: boolean; diario: ListaChecklist; mensal: (ListaChecklist & { mes: string }) | null };
+
+export interface CartaoCentral {
+  id: string; titulo: string; grupo: string; descricao: string; ext: string[]; multiplo: boolean; obrigatorio: boolean; subpasta: string;
+  importado: { arquivos: string[]; importado_em: string; usuario: string; originais: string[]; resumo: Record<string, any> } | null;
+}
+export interface PropostaDre { codigo: string; conta: string; atual: number | null; proposto: number; diferenca: number; origem: string }
+export interface Central {
+  ano: number; mes: number; meses_fechados: number; fechado: boolean; pasta: string; erro_pasta: string;
+  cartoes: CartaoCentral[]; propostas: PropostaDre[]; faltando: string[]; assinatura: string;
+  setores: { curvas: boolean; gerado: boolean; texto?: string; ok?: boolean; quando?: string };
+}
+
+export interface ItemHoje {
+  id: string; fornecedor: string; documento: string; valor: number; vencimento: string; situacao: string; situacao_texto: string;
+  prova: string; malote: string; banco_ret: string; marca: string; data_pagamento: string | null; valor_pago: number | null; banco_pagamento: string;
+}
+export interface AlertaCp { tipo: string; titulo: string; detalhe: string; valor: number | null; id: string | null; nivel: "erro" | "alerta" }
+export interface CpHoje {
+  hoje: string; importado_hoje: boolean; ultima_importacao: string | null;
+  vencem_hoje: ItemHoje[]; total_hoje: number; vencidos: ItemHoje[]; total_vencidos: number; conferidos_recentes: ItemHoje[];
+  proximos: { data: string; titulos: number; valor: number; no_malote: number }[];
+  alertas: AlertaCp[]; resumo_alertas: Record<string, number>;
+  de_fora: ItemHoje[]; total_de_fora: number;
+  dia: { de: string; ate: string; quantidade: number; total: number; pagos: ItemHoje[]; valor_pagos: number;
+         encaminhados: ItemHoje[]; valor_encaminhados: number; faltam: ItemHoje[]; valor_faltam: number;
+         atrasados: ItemHoje[]; valor_atrasados: number };
+  pendencias_antigas: { sem_prova: number; valor_sem_prova: number };
+  conferencia: { arquivo: string; banco: string; quando: string; lidos: number; novos: number; de: string | null; ate: string | null }[];
+  cartao: { faturas: { vencimento: string; total: number; arquivo: string; itens: number }[]; lendo: boolean };
+}
+
+export interface TituloDia { id: string; fornecedor: string; documento: string; parcela: unknown; valor: number; vencimento: string;
+  banco_ret: string; baixa_ret: string | null }
+export interface CpDia {
+  hoje: string; de: string; ate: string; ultima_importacao: string | null; importado_hoje: boolean;
+  faltam: TituloDia[]; valor_faltam: number; pagos: TituloDia[]; valor_pagos: number; quantidade: number; total: number;
+  atrasados: TituloDia[]; valor_atrasados: number; proximos: { data: string; dia: string; quantidade: number; valor: number }[];
+}
