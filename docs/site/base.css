@@ -1,3 +1,17 @@
+/* Fontes do próprio app, servidas pelo site (sem Google Fonts). Licença OFL em fontes/. */
+@font-face {
+  font-family: "Inter"; src: url("fontes/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Manrope"; src: url("fontes/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+/* Reserva com as medidas do Inter, para o texto não mudar de linha quando a fonte chega (sem deslocar a página). */
+@font-face {
+  font-family: "Inter Reserva"; src: local("Arial");
+  ascent-override: 90.2%; descent-override: 22.48%; line-gap-override: 0%; size-adjust: 107.4%;
+}
 :root {
   --fundo: #08090b;
   --superficie: #0f1013;
@@ -18,8 +32,8 @@
   --erro-fundo: rgba(226, 118, 107, 0.13);
   --azul: #7aa7ff;
   --raio: 14px;
-  --fonte: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --fonte: "Inter", "Inter Reserva", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
