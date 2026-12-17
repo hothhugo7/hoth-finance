@@ -17,11 +17,16 @@ body.vitrine #root { height: calc(100% - var(--faixa-vitrine)); }
 .vitrine-voltar:focus-visible, .vitrine-sugestoes a:focus-visible, .vitrine-fechar:focus-visible { outline: 2px solid #c9ced5; outline-offset: 2px; }
 
 .vitrine-sugestoes {
-  position: fixed; right: 20px; bottom: 20px; z-index: 50; width: 300px; box-sizing: border-box; padding: 14px 14px 10px;
+  position: fixed; right: 20px; bottom: 20px; z-index: 15; width: 300px; box-sizing: border-box; padding: 14px 14px 10px;
   border-radius: 14px; color: #eef0f3; background: rgba(22, 24, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 24px 60px rgba(0, 0, 0, 0.45);
-  font: 13px/1.4 "Segoe UI", system-ui, sans-serif; animation: vitrine-entra 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif; animation: vitrine-entra 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  transition: opacity 0.2s, transform 0.2s, visibility 0s linear 0s;
+}
+/* abaixo de diálogos, gavetas e menu; some enquanto um aviso do app ocupa o mesmo canto */
+body.vitrine:has(.avisos .aviso) .vitrine-sugestoes {
+  opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s, visibility 0s linear 0.2s;
 }
 .vitrine-sugestoes-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .vitrine-sugestoes h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9da4af; }
@@ -39,11 +44,13 @@ body.vitrine #root { height: calc(100% - var(--faixa-vitrine)); }
 .vitrine-sugestoes a span { color: #9da4af; font-size: 12.5px; }
 
 @keyframes vitrine-entra { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
-@media (prefers-reduced-motion: reduce) { .vitrine-sugestoes { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vitrine-sugestoes { animation: none; transition: none; } }
 
 @media (max-width: 600px) {
   .vitrine-faixa { padding: 0 10px; font-size: 12px; }
   .vitrine-faixa-detalhe { display: none; }
   .vitrine-voltar { padding: 5px 8px; }
-  .vitrine-sugestoes { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .vitrine-sugestoes { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 12px 6px; }
+  .vitrine-sugestoes a { padding: 7px 10px; }
+  .vitrine-sugestoes a span { display: none; }     /* no celular, só os títulos: o painel não cobre a tela */
 }
