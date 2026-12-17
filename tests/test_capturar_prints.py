@@ -7,6 +7,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+RAIZ = Path(__file__).resolve().parent.parent
+
 from capturar_prints import caminho_local, mascarar_caminho, TELAS, ler_quadro, quadro, salvar_variantes, tela_com_erro  # noqa: E402
 
 
@@ -50,7 +52,8 @@ def test_tela_com_erro():
 def test_telas_cobrem_os_nomes():
     assert [t.nome for t in TELAS] == [
         "entrada", "painel", "visao-executiva", "visao-executiva-claro", "kpis", "orcado", "setores", "orcamento",
-        "dre-manual", "dre", "dfc", "central", "pagar", "malote", "historico", "usuarios", "importar"]
+        "dre-manual", "dre", "dfc", "central", "pagar", "malote", "historico", "usuarios", "importar",
+        "evolucao", "despesas", "caixa", "forecast"]
     assert all(t.rota.startswith("#/") for t in TELAS)
 
 
@@ -72,3 +75,42 @@ def test_telas_sem_marca_de_erro_esperam_um_dado_proprio():
     assert seletores["pagar"] == ".cp-hoje .cp-lista li"
     assert seletores["usuarios"] == ".tabela-usuarios tbody tr"
     assert seletores["central"] == ".central-meta"
+
+
+def test_rotas_todas_cobrem_as_paginas():
+    from capturar_prints import ROTAS_TODAS, SEM_ROTA
+    paginas = {p.stem for p in (RAIZ / "frontend" / "src" / "pages").glob("*.tsx")}
+    nomes = {t.nome for t in ROTAS_TODAS}
+    assert paginas <= nomes | set(SEM_ROTA)
+    assert set(SEM_ROTA) <= paginas and not (nomes & set(SEM_ROTA))
+    assert all(motivo.strip() for motivo in SEM_ROTA.values())
+    assert len({t.rota for t in ROTAS_TODAS}) == len(ROTAS_TODAS)          # cada tela uma vez só
+
+
+def test_kpis_novos_esperam_dado():
+    from capturar_prints import TELAS
+    por_nome = {t.nome: t for t in TELAS}
+    for nome in ("evolucao", "despesas", "caixa", "forecast"):
+        assert por_nome[nome].rota == f"#/kpis/{nome}"
+        assert por_nome[nome].seletor != "main.conteudo"
+
+
+def test_iguais(tmp_path):
+    from PIL import Image
+    from capturar_prints import iguais
+    a, b, c = tmp_path / "a.png", tmp_path / "b.png", tmp_path / "c.png"
+    Image.new("RGB", (4, 3), "#123456").save(a)
+    Image.new("RGB", (4, 3), "#123456").save(b)
+    img = Image.new("RGB", (4, 3), "#123456"); img.putpixel((2, 1), (0, 0, 0)); img.save(c)
+    assert iguais(a, b)
+    assert not iguais(a, c)
+    Image.new("RGB", (4, 4), "#123456").save(c)
+    assert not iguais(a, c)                                                    # tamanho diferente
+
+
+def test_tamanhos():
+    from capturar_prints import TAMANHOS
+    assert TAMANHOS["celular"][:2] == (375, 812)
+    assert TAMANHOS["tablet"][:2] == (768, 1024)
+    assert TAMANHOS["computador"][:2] == (1600, 1000)
+    assert [TAMANHOS[t][3] for t in ("computador", "tablet", "celular")] == [False, True, True]

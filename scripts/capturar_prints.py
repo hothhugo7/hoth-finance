@@ -30,6 +30,8 @@ from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent.parent
 LARGURA, ALTURA, DENSIDADE = 1600, 1000, 1.25
+# largura, altura, densidade, móvel (toque e layout de celular)
+TAMANHOS = {"computador": (LARGURA, ALTURA, DENSIDADE, False), "tablet": (768, 1024, 2.0, True), "celular": (375, 812, 2.0, True)}
 VARIANTES = (960, 1920)
 EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
@@ -67,7 +69,69 @@ TELAS = [
     Tela("historico", "#/config/historico"),
     Tela("usuarios", "#/config/usuarios", ".tabela-usuarios tbody tr"),  # idem
     Tela("importar", "#/importar"),
+    Tela("evolucao", "#/kpis/evolucao", "main .bloco-grafico"),
+    Tela("despesas", "#/kpis/despesas", "main .bloco .num"),
+    Tela("caixa", "#/kpis/caixa", "main .bloco-grafico"),
+    Tela("forecast", "#/kpis/forecast", "main .bloco-grafico"),
 ]
+
+# Todas as telas do app, uma vez cada (nome = arquivo de frontend/src/pages que é o conteúdo principal), para conferir
+# celular, tablet e computador. As abas sem arquivo próprio entram com nome da aba.
+ROTAS_TODAS = [
+    Tela("Entrada", "#/", "#entrada-titulo"),
+    Tela("Painel", "#/painel"),
+    Tela("Dashboard", "#/dashboard"),
+    Tela("DreGerencial", "#/dre"),
+    Tela("Dfc", "#/dfc"),
+    Tela("FluxoCaixa", "#/forecast"),
+    Tela("Kpis", "#/kpis"),
+    Tela("EvolucaoFinanceira", "#/kpis/evolucao", "main .bloco-grafico"),
+    Tela("OrcamentoPainel", "#/kpis/orcado"),
+    Tela("ContasDespesas", "#/kpis/despesas", "main .bloco .num"),
+    Tela("PainelCaixa", "#/kpis/caixa", "main .bloco-grafico"),
+    Tela("kpi-forecast", "#/kpis/forecast", "main .bloco-grafico"),
+    Tela("Setores", "#/kpis/setores"),
+    Tela("Orcamento", "#/projecoes/orcamento"),
+    Tela("DreManual", "#/projecoes/manual"),
+    Tela("AjustesDre", "#/projecoes/ajustes"),
+    Tela("Importar", "#/importar"),
+    Tela("ColarCaixa", "#/caixa"),
+    Tela("CentralRelatorios", "#/central", ".central-meta"),
+    Tela("ContasPagar", "#/pagar", ".cp-hoje .cp-lista li"),
+    Tela("Malote", "#/malote"),
+    Tela("FaturaCartao", "#/cartao"),
+    Tela("Lancamentos", "#/lancamentos"),
+    Tela("Categorias", "#/config/categorias-fluxo"),
+    Tela("PlanoContas", "#/config/categorias-lancamentos"),
+    Tela("Aprendizado", "#/config/aprendizado"),
+    Tela("Versoes", "#/config/versoes"),
+    Tela("Historico", "#/config/historico"),
+    Tela("Usuarios", "#/config/usuarios", ".tabela-usuarios tbody tr"),
+    Tela("ConferenciaBanco", "#/config/banco"),
+]
+SEM_ROTA = {
+    "Planejamento": "moldura das abas de Controladoria (#/projecoes/...)",
+    "Configuracoes": "moldura das abas de Configurações (#/config/...)",
+    "ComposicaoDespesas": "parte da Evolução Financeira (#/kpis/evolucao)",
+    "FluxoRealizado": "parte do Cash Flow Forecasting (#/forecast)",
+    "TrocaBanco": "parte de Banco de dados (#/config/banco)",
+    "RelatorioValidacao": "relatório aberto dentro de Banco de dados (#/config/banco)",
+    "RelatorioDre": "folha de impressão da DRE (Imprimir / PDF)",
+    "RelatorioDfc": "folha de impressão da DFC (Imprimir / PDF)",
+}
+
+# Quanto a página (ou a área de conteúdo, que rola sozinha) passa da largura da tela; e quem passa, para corrigir.
+JS_LATERAL = r"""(() => {
+  const m = document.querySelector('main.conteudo'), d = document.documentElement;
+  const sobra = Math.max(d.scrollWidth - innerWidth, m ? m.scrollWidth - m.clientWidth : 0, document.body.scrollWidth - innerWidth);
+  if (sobra <= 1) return '';
+  const rola = (e) => { for (let p = e.parentElement; p && p !== m && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+  const quem = [...document.querySelectorAll('main.conteudo *, .lateral *')]
+    .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !rola(e))
+    .slice(0, 6).map((e) => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''));
+  return sobra + 'px: ' + quem.join(', ');
+})()"""
 
 
 # ---------------------------------------------------------------- WebSocket mínimo (RFC 6455)
@@ -254,11 +318,41 @@ def esperar_tela(cdp: Cdp, tela: Tela, limite: float = 30.0) -> None:
     raise RuntimeError(f"{tela.nome}: a tela não terminou de carregar em {limite:.0f} s")
 
 
-def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None = None, edge: str | None = None) -> list[Path]:
+def iguais(a: Path, b: Path) -> bool:
+    """Duas imagens idênticas pixel a pixel (tamanho diferente conta como diferente)."""
+    with Image.open(a) as x, Image.open(b) as y:
+        if x.size != y.size:
+            return False
+        return x.convert("RGBA").tobytes() == y.convert("RGBA").tobytes()
+
+
+def comparar(pasta_a: Path, pasta_b: Path) -> list[str]:
+    """Nomes que mudaram (ou faltam de um lado) entre duas capturas brutas."""
+    a = {p.name for p in pasta_a.glob("*.png")}
+    b = {p.name for p in pasta_b.glob("*.png")}
+    return sorted((a ^ b) | {n for n in a & b if not iguais(pasta_a / n, pasta_b / n)})
+
+
+def _tela_inteira(cdp: Cdp, largura: int, altura: int, densidade: float, movel: bool) -> None:
+    """Estica a janela até caber o conteúdo inteiro (a área de conteúdo rola sozinha; o print pega tudo)."""
+    falta = cdp.avaliar("(() => { const m = document.querySelector('main.conteudo');"
+                        " return m ? Math.max(0, m.scrollHeight - m.clientHeight) : 0; })()") or 0
+    if falta > 0:
+        cdp.chamar("Emulation.setDeviceMetricsOverride", width=largura, height=altura + int(falta),
+                   deviceScaleFactor=densidade, mobile=movel)
+        time.sleep(0.6)
+
+
+def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None = None, edge: str | None = None,
+             tamanho: str = "computador", bruto: bool = False, telas: list[Tela] | None = None) -> list[Path]:
+    """Prints das telas. `bruto`: só <nome>.png, sem animação e com o conteúdo inteiro (para comparar e conferir);
+    em tablet e celular, para no fim se alguma tela rolar para o lado."""
     edge = edge or next((e for e in EDGE if Path(e).exists()), None)
     if not edge:
         raise SystemExit("Edge não encontrado; informe --edge")
-    telas = [t for t in TELAS if not so or t.nome in so]
+    largura, altura, densidade, movel = TAMANHOS[tamanho]
+    telas = [t for t in (telas or TELAS) if not so or t.nome in so]
+    problemas: list[str] = []
     porta = _porta_livre()
     gerados: list[Path] = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
@@ -268,17 +362,24 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
         try:
             cdp = Cdp(_alvo_pagina(porta))
             cdp.chamar("Page.enable")
-            cdp.chamar("Emulation.setDeviceMetricsOverride", width=LARGURA, height=ALTURA,
-                       deviceScaleFactor=DENSIDADE, mobile=False)
+            cdp.chamar("Emulation.setDeviceMetricsOverride", width=largura, height=altura,
+                       deviceScaleFactor=densidade, mobile=movel)
+            if movel:
+                cdp.chamar("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
+            if bruto:
+                cdp.chamar("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
             token, tema_atual = "", None
             for tela in telas:
-                if tela.nome != "entrada" and not token:
+                if tela.rota != "#/" and not token:          # a entrada é a única tela sem sessão
                     token = entrar(base, nome, senha)
                     cdp.chamar("Network.setCookie", name="hoth_sessao", value=token, url=base + "/",
                                httpOnly=True, sameSite="Strict")
                 if tela.tema != tema_atual:
                     _post(f"{base}/api/preferencias", {"tema": tela.tema}, f"hoth_sessao={token}" if token else "")
                     tema_atual = tela.tema
+                if bruto:
+                    cdp.chamar("Emulation.setDeviceMetricsOverride", width=largura, height=altura,
+                               deviceScaleFactor=densidade, mobile=movel)
                 cdp.chamar("Page.navigate", url="about:blank")   # recarga completa a cada tela (não só troca de hash)
                 fim = time.time() + 10
                 while cdp.avaliar("location.href") != "about:blank" and time.time() < fim:
@@ -292,7 +393,18 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
                     while (w.nextNode()) w.currentNode.nodeValue = w.currentNode.nodeValue.replace(re, {json.dumps(PASTA_REDE)}); }})()""")
                 if caminho_local(cdp.avaliar("document.body.innerText")):
                     raise RuntimeError(f"{tela.nome}: a tela mostra um caminho do computador; o print sairia com o nome do usuário")
+                if movel and (lateral := cdp.avaliar(JS_LATERAL)):
+                    problemas.append(f"{tela.nome}: a página rola para o lado em {largura} px ({lateral})")
+                if bruto:
+                    _tela_inteira(cdp, largura, altura, densidade, movel)
+                    time.sleep(0.3)
                 png = base64.b64decode(cdp.chamar("Page.captureScreenshot", format="png")["data"])
+                if bruto:
+                    saida.mkdir(parents=True, exist_ok=True)
+                    (saida / f"{tela.nome}.png").write_bytes(png)
+                    gerados.append(saida / f"{tela.nome}.png")
+                    print("ok:", tela.nome)
+                    continue
                 gerados += salvar_variantes(png, tela.nome, saida)
                 if tela.nome == "visao-executiva":
                     gerados.append(cartao_compartilhamento(png, RAIZ / "docs" / "site" / "og.png"))
@@ -305,6 +417,8 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+    if problemas:
+        raise RuntimeError("\n".join(problemas))
     return gerados
 
 
@@ -317,9 +431,20 @@ def main(argv=None) -> int:
     ap.add_argument("--saida", type=Path, default=RAIZ / "docs" / "prints")
     ap.add_argument("--so", help="só estas telas, separadas por vírgula")
     ap.add_argument("--edge")
+    ap.add_argument("--tamanho", choices=sorted(TAMANHOS), default="computador")
+    ap.add_argument("--bruto", action="store_true", help="só <nome>.png, sem animação, conteúdo inteiro")
+    ap.add_argument("--todas", action="store_true", help="todas as telas do app (ROTAS_TODAS), não só as do site")
+    ap.add_argument("--comparar", nargs=2, type=Path, metavar=("PASTA_A", "PASTA_B"),
+                    help="compara duas capturas brutas pixel a pixel e sai")
+    if "--comparar" in (argv if argv is not None else sys.argv[1:]):
+        a = ap.parse_known_args(argv)[0]
+        diferentes = comparar(*a.comparar)
+        print("\n".join(diferentes) if diferentes else "nenhuma diferença")
+        return 1 if diferentes else 0
     a = ap.parse_args(argv)
     so = {s.strip() for s in a.so.split(",")} if a.so else None
-    arqs = capturar(a.url.rstrip("/"), a.usuario, a.senha, a.saida, so, a.edge)
+    arqs = capturar(a.url.rstrip("/"), a.usuario, a.senha, a.saida, so, a.edge, a.tamanho, a.bruto,
+                    ROTAS_TODAS if a.todas else None)
     print(f"{len(arqs)} arquivos em {a.saida}")
     return 0
 
