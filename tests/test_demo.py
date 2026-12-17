@@ -13,6 +13,7 @@ import gerar_demo_banco  # noqa: E402
 from hoth.web import api  # noqa: E402
 
 SENHA = "demo-1234"
+VALOR_TOTAL_ANTES = 333831.12      # soma dos lançamentos fictícios antes da mudança do formato do documento
 
 
 def _entrar(c: TestClient) -> None:
@@ -78,3 +79,22 @@ def test_curva_abc_com_unidades_inteiras_e_cfop_proporcional():
         elif cfop in (1102, 1403, 2102) and isinstance(r[3], (int, float)):
             revenda += r[3]
     assert 0.74 <= revenda / venda <= 0.84
+
+
+def test_documentos_ficticios_sao_mes_mais_sequencia():
+    """Número do documento fictício = mês (2 dígitos) + 0 + sequência de 3 dígitos. Curto e com o zero no meio, não
+    forma por acaso trechos de agência ou conta reais que a varredura do repositório procura (um número sorteado de
+    6 dígitos formava). O sorteio continua o mesmo: só o formato muda, os outros dados da demonstração ficam iguais."""
+    import re
+    hoje = dt.date(2026, 12, 17)
+    lancs = gerar_demo.lancamentos(gerar_demo.random.Random(2026))
+    docs = [(l["documento"], l["data"].month) for l in lancs if l["documento"]]
+    titulos = gerar_demo.carteira(lancs, gerar_demo.random.Random(hoje.toordinal()), hoje).titulos
+    assert len(docs) > 100 and len(titulos) > 10
+    for doc, mes in docs:
+        assert re.fullmatch(r"(0[1-9]|1[0-2])0\d{3}", doc), doc
+        assert doc[:2] == f"{mes:02d}", (doc, mes)
+    for t in titulos:
+        assert re.fullmatch(r"(0[1-9]|1[0-2])0\d{3}", t["documento"]), t["documento"]
+    # mesmos valores de antes: o formato não gasta sorteio a mais
+    assert round(sum(l["valor"] for l in lancs), 2) == VALOR_TOTAL_ANTES

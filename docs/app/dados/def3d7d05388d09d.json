@@ -1,0 +1,1 @@
+{"conta":"INSS (CLT)","codigo":"07.10","manual":false,"meses":[4],"total":-10748.0,"por_mes":{"4":-10748.0},"itens":[{"tipo":"lancamento","mes":4,"data":"2026-04-20","descricao":"INSS - GPS","valor":-10748.0,"banco":"Santander","origem":"Demonstração","documento":"","observacao":"","id":"DEMO-00954","conta":true,"motivo_fora":""}],"fecha":true,"soma_itens":-10748.0}

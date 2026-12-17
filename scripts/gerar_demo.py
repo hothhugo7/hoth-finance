@@ -62,6 +62,13 @@ def estrutura() -> Estrutura:
                      empresa="SUPERMERCADO EXEMPLO LTDA", ano=ANO)
 
 
+def documento(sorteio: int, mes: int) -> str:
+    """Número do documento fictício: mês + 0 + sequência de 3 dígitos tirada do sorteio. Curto, não forma por acaso
+    trechos de números reais que a varredura do repositório procura; o sorteio é o mesmo de antes (os outros dados
+    da demonstração não mudam)."""
+    return f"{mes:02d}0{sorteio % 1000:03d}"
+
+
 def lancamentos(rnd: random.Random) -> list[dict]:
     lancs = []
 
@@ -84,7 +91,7 @@ def lancamentos(rnd: random.Random) -> list[dict]:
                 d = dt.date(ANO, mes, rnd.randint(1, 28))
                 banco = rnd.choice(["Santander", "Santander", "Cora", "Caixa Loja"])
                 add(banco, d, f"PAGTO BOLETO {cod} - {nome}", -media * rnd.uniform(0.7, 1.3), conta,
-                    f"{rnd.randint(100000, 999999)}")
+                    documento(rnd.randint(100000, 999999), mes))
         for desc, conta, valor, d in FIXAS:
             add("Santander", dt.date(ANO, mes, d), desc, -valor * rnd.uniform(0.97, 1.03), conta)
         add("Santander", dt.date(ANO, mes, 25), "APLICACAO CDB", -15000, "APLICAÇÃO")
@@ -113,7 +120,8 @@ def carteira(lancs: list[dict], rnd: random.Random, hoje: dt.date) -> Carteira:
 
     def boleto(venc, pago=False):
         cod, nome, conta, media, _ = rnd.choice(FORNECEDORES)
-        titulo(cod, nome, conta, venc, media * rnd.uniform(0.6, 1.3), f"{rnd.randint(100000, 999999)}", pago)
+        titulo(cod, nome, conta, venc, media * rnd.uniform(0.6, 1.3), documento(rnd.randint(100000, 999999), venc.month),
+               pago)
 
     for _ in range(4):
         boleto(hoje)

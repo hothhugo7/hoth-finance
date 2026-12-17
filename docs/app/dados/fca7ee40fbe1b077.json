@@ -1,0 +1,1 @@
+{"conta":"FGTS (CLT)","codigo":"07.11","manual":false,"meses":[4],"total":-3900.34,"por_mes":{"4":-3900.34},"itens":[{"tipo":"lancamento","mes":4,"data":"2026-04-07","descricao":"FGTS","valor":-3900.34,"banco":"Santander","origem":"Demonstração","documento":"","observacao":"","id":"DEMO-00953","conta":true,"motivo_fora":""}],"fecha":true,"soma_itens":-3900.34}

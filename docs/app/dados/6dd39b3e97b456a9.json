@@ -1,0 +1,1 @@
+{"conta":"INTERNET E DADOS","codigo":"06.12","manual":false,"meses":[3],"total":-321.99,"por_mes":{"3":-321.99},"itens":[{"tipo":"lancamento","mes":3,"data":"2026-03-20","descricao":"INTERNET FIBRA","valor":-321.99,"banco":"Santander","origem":"Demonstração","documento":"","observacao":"","id":"DEMO-00711","conta":true,"motivo_fora":""}],"fecha":true,"soma_itens":-321.99}

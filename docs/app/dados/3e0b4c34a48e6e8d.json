@@ -1,0 +1,1 @@
+{"conta":"FATURAMENTO - VENDAS REALIZADAS","codigo":"01.03","manual":true,"meses":[3],"total":609435.45,"por_mes":{"3":609435.45},"itens":[{"tipo":"manual","mes":3,"descricao":"Valor digitado na aba DRE Manual","valor":609435.45,"conta":true,"motivo_fora":""}],"fecha":true,"soma_itens":609435.45}

@@ -3,6 +3,8 @@ hoth.json
 
 # Dados reais da empresa
 Dados/
+# respostas fictícias da demonstração (o Windows não distingue Dados de dados)
+!docs/app/dados/
 Exemplos/
 *.xlsx
 *.xls

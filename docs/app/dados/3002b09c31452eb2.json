@@ -1,0 +1,1 @@
+{"conta":"CONTABILIDADE","codigo":"06.04","manual":false,"meses":[5],"total":-1779.47,"por_mes":{"5":-1779.47},"itens":[{"tipo":"lancamento","mes":5,"data":"2026-05-10","descricao":"CONTABILIDADE EXEMPLO","valor":-1779.47,"banco":"Santander","origem":"Demonstração","documento":"","observacao":"","id":"DEMO-01192","conta":true,"motivo_fora":""}],"fecha":true,"soma_itens":-1779.47}
