@@ -11,7 +11,7 @@
 ![React 18](https://img.shields.io/badge/React-18-1f2227?style=flat-square&logo=react&logoColor=d6d9de)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-1f2227?style=flat-square&logo=typescript&logoColor=d6d9de)
 ![SQLite](https://img.shields.io/badge/SQLite-hist%C3%B3rico%20append--only-1f2227?style=flat-square&logo=sqlite&logoColor=d6d9de)
-![Testes](https://img.shields.io/badge/pytest-322%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
+![Testes](https://img.shields.io/badge/pytest-330%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
 
 [![Visão Executiva do Hoth Finance](docs/prints/visao-executiva-1920.webp)](https://hothhugo7.github.io/hoth-finance/)
 
@@ -153,7 +153,7 @@ O guia de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
 .venv\Scripts\python -m pytest tests
 ```
 
-322 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
+330 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
 demonstração (dado em cada tela nova e números coerentes entre as telas), a captura dos prints e o próprio site.
 
 ## Autor

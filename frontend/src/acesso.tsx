@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { api, EstadoSessao } from "./api";
+import { useAviso } from "./components/ui";
 import { Entrada } from "./pages/Entrada";
 
 /** Acesso ao app (só quando a fonte é o banco): sem sessão mostra a entrada; com o perfil Consulta, `podeGravar`
@@ -34,7 +35,10 @@ export function Portao({ children }: { children: ReactNode }) {
     window.addEventListener("hoth:sem-sessao", f);
     return () => window.removeEventListener("hoth:sem-sessao", f);
   }, []);
-  const sair = useCallback(() => { api.sair().finally(() => setS((x) => (x ? { ...x, usuario: null } : x))); }, []);
+  const avisar = useAviso();
+  const sair = useCallback(() => {
+    api.sair().then(() => setS((x) => (x ? { ...x, usuario: null } : x))).catch((e) => avisar("erro", (e as Error).message));
+  }, [avisar]);
 
   if (erro) {
     fecharAbertura();

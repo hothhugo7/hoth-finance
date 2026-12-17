@@ -51,6 +51,16 @@ export function responder(m: Manifesto, metodo: string, caminho: string, corpo: 
   return arquivo ? { tipo: "arquivo", arquivo } : { tipo: "erro", status: 404, mensagem: MSG_NAO_GRAVADO };
 }
 
+/** Rotas cujo último pedido GET não estava gravado: entra a rota sem gravação, sai quando a mesma rota responde com
+ *  algo gravado. Enquanto houver alguma, a demonstração avisa que o que está na tela pode ser do filtro anterior. */
+export function pendentes(atual: ReadonlySet<string>, caminho: string, gravado: boolean): Set<string> {
+  const rota = chaveDe(caminho).split("?")[0];
+  const novo = new Set(atual);
+  if (gravado) novo.delete(rota);
+  else novo.add(rota);
+  return novo;
+}
+
 /** Relógio parado na gravação: anda só o tempo que passou desde que a demonstração abriu. */
 export function relogio(geradoEm: string, abertoEm: number, agora: number): number {
   return Date.parse(geradoEm) + (agora - abertoEm);

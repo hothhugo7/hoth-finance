@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, X } from "lucide-react";
-import { manifestoAtual } from "./index";
+import { manifestoAtual, temFiltroNaoGravado } from "./index";
 import "./vitrine.css";
 
 const CHAVE_SUGESTOES = "hoth.vitrine.sugestoes";
@@ -23,12 +23,27 @@ export function FaixaVitrine() {
     <div className="vitrine-faixa" role="note">
       <span className="vitrine-faixa-texto">
         <strong>Demonstração</strong>
-        <span className="vitrine-faixa-detalhe">
-          {carregou ? ` · dados fictícios de ${dataCurta(manifesto.gerado_em)}` : " · dados fictícios"}
-        </span>
+        {" · dados fictícios"}
+        {carregou && <span className="vitrine-faixa-data">{` de ${dataCurta(manifesto.gerado_em)}`}</span>}
         {" · somente leitura"}
       </span>
-      <a className="vitrine-voltar" href="../"><ArrowLeft size={14} aria-hidden="true" /> voltar ao site</a>
+      <a className="vitrine-voltar" href="../"><ArrowLeft size={14} aria-hidden="true" /><span className="vitrine-voltar-texto">voltar ao site</span></a>
+    </div>
+  );
+}
+
+/** Fica enquanto a tela mostra um filtro que não foi gravado (o aviso do app some sozinho; este não). */
+export function AvisoNaoGravado() {
+  const [ativo, setAtivo] = useState(temFiltroNaoGravado);
+  useEffect(() => {
+    const f = (e: Event) => setAtivo((e as CustomEvent<boolean>).detail);
+    window.addEventListener("vitrine:nao-gravado", f);
+    return () => window.removeEventListener("vitrine:nao-gravado", f);
+  }, []);
+  return (
+    <div className="vitrine-nao-gravado-lugar" role="status">
+      {ativo && <p className="vitrine-nao-gravado"><strong>Este filtro não foi gravado na demonstração.</strong>
+        {" O que está na tela pode ser do filtro anterior: volte a um período pronto ou limpe a busca."}</p>}
     </div>
   );
 }
@@ -68,5 +83,5 @@ export function montarVitrine() {
   const lugar = document.createElement("div");
   lugar.id = "vitrine";
   document.body.insertBefore(lugar, document.getElementById("root"));
-  createRoot(lugar).render(<StrictMode><FaixaVitrine /><SugestoesVitrine /></StrictMode>);
+  createRoot(lugar).render(<StrictMode><FaixaVitrine /><AvisoNaoGravado /><SugestoesVitrine /></StrictMode>);
 }

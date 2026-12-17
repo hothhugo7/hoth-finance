@@ -180,6 +180,18 @@ def _mascarar(valor, pastas: list[str]):
     return valor
 
 
+def sobra_caminho(valor, pastas: list[str]) -> bool:
+    """Algum texto da resposta (valor ou chave) ainda tem pasta do usuário (X:\\Users\\) ou a pasta temporária?
+    Confere valor a valor: no JSON as barras saem dobradas e a busca no texto cru não casaria."""
+    if isinstance(valor, str):
+        return caminho_local(valor) or any(p.lower() in valor.lower() for p in pastas)
+    if isinstance(valor, list):
+        return any(sobra_caminho(v, pastas) for v in valor)
+    if isinstance(valor, dict):
+        return any(sobra_caminho(k, pastas) or sobra_caminho(v, pastas) for k, v in valor.items())
+    return False
+
+
 def gravar(saida: Path, hoje: dt.date | None = None) -> dict:
     """Gera o banco fictício, grava uma resposta por consulta em `saida` e devolve o manifesto."""
     import gerar_demo_banco
@@ -220,9 +232,10 @@ def gravar(saida: Path, hoje: dt.date | None = None) -> dict:
             if r.status_code != 200:
                 falhas.append(f"{r.status_code} {caminho}")
                 continue
-            corpo = json.dumps(_mascarar(r.json(), pastas), ensure_ascii=False, separators=(",", ":"))
-            if caminho_local(corpo) or any(p.lower() in corpo.lower() for p in pastas):
+            dados = _mascarar(r.json(), pastas)
+            if sobra_caminho(dados, pastas):
                 raise SystemExit(f"sobrou caminho local em {caminho}")
+            corpo = json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
             arquivo = hashlib.sha1(chave.encode("utf-8")).hexdigest()[:16] + ".json"
             (saida / arquivo).write_text(corpo, encoding="utf-8")
             respostas[chave] = arquivo

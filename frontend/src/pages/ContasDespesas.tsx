@@ -30,6 +30,7 @@ export function ContasDespesas() {
   const avisar = useAviso();
   const [mf, setMf] = useState(0);
   const [d, setD] = useState<Dados | null>(null);
+  const [erro, setErro] = useState("");
   const [aba, setAba] = useState<Aba>("categorias");
   const { de, ate } = usePeriodo(mf || 12, 12);
   const [ativo, setAtivo] = useState<number | null>(null);
@@ -40,7 +41,8 @@ export function ContasDespesas() {
       return;
     }
     setD(null);
-    api.despesas(de, ate).then(setD).catch((e) => avisar("erro", (e as Error).message));
+    setErro("");
+    api.despesas(de, ate).then(setD).catch((e) => setErro((e as Error).message));
   }, [mf, de, ate, avisar]);
 
   const barra = <div className="barra-caixa">{mf ? <FiltroPeriodo padrao={mf} limite={12} /> : null}</div>;
@@ -48,7 +50,7 @@ export function ContasDespesas() {
     <header className="pagina-cab"><div className="pagina-titulo"><h1>Contas e Despesas</h1>
       <p className="sub">{d ? `${MESES_NOMES[d.meses[0] - 1]}${d.meses.length > 1 ? ` a ${MESES_NOMES[d.meses[d.meses.length - 1] - 1].toLowerCase()}` : ""} de ${d.ano} · ` : ""}o que saiu do caixa (pela data do pagamento) e o que falta pagar</p></div></header>
   );
-  if (!d) return <section className="pagina">{cab}{barra}<Carregando texto="Somando os pagamentos…" /></section>;
+  if (!d) return <section className="pagina">{cab}{barra}{erro ? <div className="cartao"><p>{erro}</p></div> : <Carregando texto="Somando os pagamentos…" />}</section>;
 
   const cat = Object.fromEntries(d.categorias.map((c) => [c.categoria, c]));
   const nomePer = (ms: number[]) => (ms.length === 1 ? MESES_NOMES[ms[0] - 1] : `${MESES_CURTOS[ms[0] - 1]}–${MESES_CURTOS[ms[ms.length - 1] - 1]}`);

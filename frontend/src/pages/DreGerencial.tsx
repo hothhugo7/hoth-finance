@@ -197,13 +197,14 @@ export function DreGerencial() {
 
 /** Painel lateral: o que forma o valor da conta no período, mês a mês, com a origem de cada número. */
 function PainelConta({ conta, meses, fatPeriodo, aoFechar }: { conta: ContaDre; meses: number[]; fatPeriodo: number; aoFechar: () => void }) {
-  const avisar = useAviso();
   const [x, setX] = useState<DetalheDre | null>(null);
+  const [erro, setErro] = useState("");
   const [soContam, setSoContam] = useState(true);
   useEffect(() => {
     setX(null);
-    api.dreDetalhe(conta.conta, meses).then(setX).catch((e) => avisar("erro", (e as Error).message));
-  }, [conta.conta, meses, avisar]);
+    setErro("");
+    api.dreDetalhe(conta.conta, meses).then(setX).catch((e) => setErro((e as Error).message));
+  }, [conta.conta, meses]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
     window.addEventListener("keydown", esc);
@@ -221,7 +222,7 @@ function PainelConta({ conta, meses, fatPeriodo, aoFechar }: { conta: ContaDre; 
           <div><small className="mudo">{conta.codigo} · {conta.origem === "manual" ? "DRE Manual" : "lançamentos"}</small><h3>{conta.conta}</h3></div>
           <button className="icone" aria-label="Fechar" onClick={aoFechar}><X size={16} /></button>
         </div>
-        {!x ? <Carregando texto="Buscando os lançamentos…" /> : (
+        {erro ? <div className="gaveta-corpo"><p>{erro}</p></div> : !x ? <Carregando texto="Buscando os lançamentos…" /> : (
           <div className="gaveta-corpo">
             <div className="grade-metricas">
               <div className="metrica"><span className="metrica-rotulo">Na DRE</span><strong className="metrica-valor">{reais(x.total)}</strong>

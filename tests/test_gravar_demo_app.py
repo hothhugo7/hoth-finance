@@ -32,6 +32,21 @@ def test_gets_sem_parametro_do_api_ts():
     assert not any("${" in c or "?" in c for c in gets)   # só caminhos fixos
 
 
+def test_trava_pega_caminho_local_em_qualquer_valor():
+    """A trava olha cada texto da resposta (no JSON as barras viram \\\\ e a busca no texto cru não casa)."""
+    assert g.sobra_caminho({"a": [r"C:\Users\fulano\x.xlsx"]}, [])
+    assert g.sobra_caminho({"pasta": r"D:\tmp\hoth-vitrine-abc\Hoth.db"}, [r"D:\tmp\hoth-vitrine-abc"])
+    assert g.sobra_caminho({r"c:\users\fulano": 1}, [])                 # chave também conta
+    assert not g.sobra_caminho({"pasta": "\\\\servidor\\financeiro\\2026", "n": 3, "x": None}, [r"D:\tmp\x"])
+
+
+def test_gravar_para_se_sobrar_caminho_local(monkeypatch, tmp_path):
+    """Uma resposta com a pasta do usuário que a máscara não conhece: a gravação para em vez de publicar."""
+    monkeypatch.setattr(g, "_mascarar", lambda valor, pastas: {"arquivo": r"C:\Users\fulano\Planilha.xlsx"})
+    with pytest.raises(SystemExit, match="sobrou caminho local"):
+        g.gravar(tmp_path / "dados", hoje=dt.date(2026, 12, 17))
+
+
 @pytest.fixture(scope="module")
 def gravacao(tmp_path_factory):
     saida = tmp_path_factory.mktemp("vitrine") / "dados"

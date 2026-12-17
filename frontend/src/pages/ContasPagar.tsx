@@ -18,6 +18,7 @@ export function ContasPagar() {
   const [ocupado, setOcupado] = useState("");
   const [busca, setBusca] = useState("");
   const [achados, setAchados] = useState<(TituloDia & { situacao: string })[] | null>(null);
+  const [erroBusca, setErroBusca] = useState("");
   const entrada = useRef<HTMLInputElement>(null);
   const avisar = useAviso();
 
@@ -26,8 +27,10 @@ export function ContasPagar() {
   }, []);
   useEffect(() => { ler(); }, [ler]);
   useEffect(() => {
-    if (!busca.trim()) { setAchados(null); return; }
-    const t = setTimeout(() => api.cpBuscar(busca).then((r) => setAchados(r.itens)).catch(() => setAchados([])), 250);
+    if (!busca.trim()) { setAchados(null); setErroBusca(""); return; }
+    const t = setTimeout(() => api.cpBuscar(busca)
+      .then((r) => { setAchados(r.itens); setErroBusca(""); })
+      .catch((e) => { setAchados(null); setErroBusca((e as Error).message); }), 250);
     return () => clearTimeout(t);
   }, [busca]);
 
@@ -89,12 +92,13 @@ export function ContasPagar() {
           <label className="campo-busca cp-busca"><Search size={15} />
             <input value={busca} placeholder="Procurar um boleto no RET: fornecedor, valor, documento, data…" onChange={(e) => setBusca(e.target.value)} />
           </label>
+          {erroBusca && <div className="cartao"><p>{erroBusca}</p></div>}
           {achados && (
             <Grupo titulo={`Busca: ${achados.length} boleto(s)`} tom="meio" itens={achados} aberto vazio="Nenhum boleto encontrado."
                    detalhe={(t) => `venc. ${dataBR(t.vencimento)} · ${(t as { situacao?: string }).situacao ?? ""}`} />
           )}
 
-          {!achados && <>
+          {!achados && !erroBusca && <>
             <Grupo titulo="Em aberto hoje — falta pagar" tom="falta" itens={d.faltam} valor={d.valor_faltam} aberto
                    vazio="Nada em aberto hoje." detalhe={(t) => `venc. ${dataBR(t.vencimento)} · pagar por: ${pagarPor(t.banco_ret)}`} />
             <Grupo titulo="Pagos hoje — saíram do RET" tom="ok" itens={d.pagos} valor={d.valor_pagos}

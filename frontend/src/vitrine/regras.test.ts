@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chaveDe, responder, relogio, MSG_NAO_GRAVADO, MSG_SO_LEITURA, type Manifesto } from "./regras.ts";
+import { chaveDe, responder, relogio, pendentes, MSG_NAO_GRAVADO, MSG_SO_LEITURA, type Manifesto } from "./regras.ts";
 
 const exemplos: [string, string][] = JSON.parse(readFileSync(new URL("./chaves.exemplo.json", import.meta.url), "utf8"));
 const m: Manifesto = {
@@ -59,4 +59,14 @@ test("favorito responde ok sem gravar no banco", () => {
 
 test("relógio anda a partir da gravação", () => {
   assert.equal(relogio("2026-12-17T10:00:00", 1000, 61000), Date.parse("2026-12-17T10:00:00") + 60000);
+});
+
+test("pendentes: rota sem gravação entra; resposta gravada da mesma rota sai; outra rota não mexe", () => {
+  const vazio = new Set<string>();
+  const um = pendentes(vazio, "/api/lancamentos?busca=aluguel&pagina=1", false);
+  assert.deepEqual([...um], ["/api/lancamentos"]);
+  assert.equal(vazio.size, 0, "não muda o conjunto recebido");
+  assert.deepEqual([...pendentes(um, "/api/dre", true)], ["/api/lancamentos"]);
+  assert.deepEqual([...pendentes(um, "/api/lancamentos?pagina=1", true)], []);
+  assert.deepEqual([...pendentes(um, "/api/lancamentos?busca=outra", false)], ["/api/lancamentos"]);
 });

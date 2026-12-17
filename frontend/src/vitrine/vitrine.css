@@ -16,6 +16,16 @@ body.vitrine #root { height: calc(100% - var(--faixa-vitrine)); }
 .vitrine-voltar:hover { background: rgba(255, 255, 255, 0.07); }
 .vitrine-voltar:focus-visible, .vitrine-sugestoes a:focus-visible, .vitrine-fechar:focus-visible { outline: 2px solid #c9ced5; outline-offset: 2px; }
 
+/* filtro não gravado: fixo embaixo, no centro, até a tela voltar a algo gravado (o painel de sugestões sai da frente) */
+.vitrine-nao-gravado {
+  position: fixed; left: 50%; bottom: 20px; z-index: 16; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 40px));
+  box-sizing: border-box; margin: 0; padding: 10px 14px; border-radius: 12px; color: #f3dca0; background: rgba(38, 31, 14, 0.94);
+  border: 1px solid rgba(242, 189, 78, 0.45); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif; animation: vitrine-entra 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.vitrine-nao-gravado strong { color: #fbe7b5; font-weight: 600; }
+body.vitrine:has(.vitrine-nao-gravado) .vitrine-sugestoes { opacity: 0; visibility: hidden; transform: translateY(8px); }
+
 .vitrine-sugestoes {
   position: fixed; right: 20px; bottom: 20px; z-index: 15; width: 300px; box-sizing: border-box; padding: 14px 14px 10px;
   border-radius: 14px; color: #eef0f3; background: rgba(22, 24, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.1);
@@ -44,12 +54,14 @@ body.vitrine:has(.avisos .aviso) .vitrine-sugestoes {
 .vitrine-sugestoes a span { color: #9da4af; font-size: 12.5px; }
 
 @keyframes vitrine-entra { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
-@media (prefers-reduced-motion: reduce) { .vitrine-sugestoes { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vitrine-sugestoes, .vitrine-nao-gravado { animation: none; transition: none; } }
 
 @media (max-width: 600px) {
   .vitrine-faixa { padding: 0 10px; font-size: 12px; }
-  .vitrine-faixa-detalhe { display: none; }
+  .vitrine-faixa-data { display: none; }          /* no celular sai só a data: "dados fictícios" fica */
   .vitrine-voltar { padding: 5px 8px; }
+  .vitrine-voltar-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vitrine-nao-gravado { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; font-size: 12.5px; }
   .vitrine-sugestoes { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 12px 6px; }
   .vitrine-sugestoes a { padding: 7px 10px; }
   .vitrine-sugestoes a span { display: none; }     /* no celular, só os títulos: o painel não cobre a tela */

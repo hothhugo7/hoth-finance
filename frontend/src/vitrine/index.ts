@@ -1,5 +1,5 @@
 /** Modo demonstração (só no build `vitrine`): o app real lê as respostas gravadas em `dados/` e nunca grava. */
-import { relogio, responder, type Manifesto, type Prefs } from "./regras";
+import { pendentes, relogio, responder, type Manifesto, type Prefs } from "./regras";
 import { montarVitrine } from "./Vitrine";
 
 const CHAVE_PREFS = "hoth.vitrine.prefs";
@@ -7,6 +7,15 @@ let manifesto: Manifesto = { gerado_em: new Date().toISOString(), respostas: {} 
 let carregou = false;
 let prefs: Prefs = {};
 const arquivos = new Map<string, Promise<string>>();
+let faltando = new Set<string>();
+
+/** Avisa o aviso fixo da demonstração quando passa a haver (ou deixa de haver) filtro sem gravação na tela. */
+function marcarFaltando(novo: Set<string>) {
+  const antes = faltando.size > 0;
+  faltando = novo;
+  if ((faltando.size > 0) !== antes) window.dispatchEvent(new CustomEvent("vitrine:nao-gravado", { detail: faltando.size > 0 }));
+}
+export const temFiltroNaoGravado = () => faltando.size > 0;
 
 const lerPrefs = (): Prefs => { try { return JSON.parse(localStorage.getItem(CHAVE_PREFS) || "{}") as Prefs; } catch { return {}; } };
 const guardarPrefs = () => { try { localStorage.setItem(CHAVE_PREFS, JSON.stringify(prefs)); } catch { /* sem armazenamento: vale nesta visita */ } };
@@ -42,6 +51,7 @@ export async function ativar(): Promise<void> {
   } catch { /* sem dados: cada tela mostra o aviso de erro dela */ }
   pararRelogio(manifesto.gerado_em);
   if (prefs.tema === "claro" || prefs.tema === "escuro") document.documentElement.dataset.tema = prefs.tema;
+  window.addEventListener("hashchange", () => marcarFaltando(new Set()));   // outra tela: os pedidos dela decidem
   montarVitrine();
 }
 
@@ -50,6 +60,7 @@ export async function pedir(caminho: string, opcoes: RequestInit): Promise<Respo
   let corpo: unknown = null;
   if (typeof opcoes.body === "string") { try { corpo = JSON.parse(opcoes.body); } catch { /* corpo que não é JSON */ } }
   const r = responder(manifesto, opcoes.method ?? "GET", caminho, corpo, prefs);
+  if ((opcoes.method ?? "GET").toUpperCase() === "GET" && r.tipo !== "local") marcarFaltando(pendentes(faltando, caminho, r.tipo === "arquivo"));
   if (r.tipo === "local") { guardarPrefs(); return json(r.status, r.corpo); }
   if (r.tipo === "erro") return json(r.status, { detail: r.mensagem });
   let texto = arquivos.get(r.arquivo);
