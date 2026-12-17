@@ -129,8 +129,9 @@ JS_LATERAL = r"""(() => {
   if (sobra <= 1) return '';
   const rola = (e) => { for (let p = e.parentElement; p && p !== m && p !== document.body; p = p.parentElement) {
     const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
-  const quem = [...document.querySelectorAll('main.conteudo *, .lateral *')]
-    .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !rola(e))
+  const fora = [...document.querySelectorAll('main.conteudo *')]
+    .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !rola(e));
+  const quem = fora.filter((e) => !fora.some((f) => f !== e && e.contains(f)))      // os mais internos
     .slice(0, 6).map((e) => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''));
   return sobra + 'px: ' + quem.join(', ');
 })()"""
