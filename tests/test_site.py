@@ -84,3 +84,19 @@ def test_readme_imagens_existem_e_tem_arquitetura():
             assert (RAIZ / ref).exists(), ref
     assert "```mermaid" in md and "hothhugo7.github.io/hoth-finance" in md
     assert "visao-executiva-1920.webp" in md
+
+
+def test_logo_do_topo_nao_usa_a_classe_dos_marcadores():
+    """Os marcadores numerados dos prints são absolutos e não clicáveis; o logo do topo não pode herdar isso."""
+    html = ler("docs/index.html")
+    logo = set(re.search(r'<a class="([^"]+)"[^>]*>\s*<img src="site/logo_hoth_horizontal.png"', html).group(1).split())
+    marcadores = {c for cls in re.findall(r'<span class="([^"]+)" style="left:', html) for c in cls.split()}
+    assert marcadores and not logo & marcadores
+
+
+def test_afirmacoes_batem_com_o_codigo():
+    texto = re.sub(r"\s+", " ", ler("docs/index.html") + " " + ler("README.md"))
+    if "Pago junto" in ler("hoth/conciliacao.py"):          # regra 5b: um lançamento quita vários títulos
+        assert "no máximo um título" not in texto
+    assert "com todas as telas" not in texto                # o site mostra as principais, não as 37
+    assert "nenhuma com erro" not in texto                  # os testes da demonstração não abrem todas as telas

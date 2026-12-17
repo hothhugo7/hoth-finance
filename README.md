@@ -2,14 +2,14 @@
 
 **Controladoria financeira para supermercados — do extrato ao resultado do mês.**
 
-**[Apresentação do produto, com todas as telas → hothhugo7.github.io/hoth-finance](https://hothhugo7.github.io/hoth-finance/)**
+**[Apresentação do produto, com as telas principais → hothhugo7.github.io/hoth-finance](https://hothhugo7.github.io/hoth-finance/)**
 
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-1f2227?style=flat-square&logo=python&logoColor=d6d9de)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-1f2227?style=flat-square&logo=fastapi&logoColor=d6d9de)
 ![React 18](https://img.shields.io/badge/React-18-1f2227?style=flat-square&logo=react&logoColor=d6d9de)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-1f2227?style=flat-square&logo=typescript&logoColor=d6d9de)
 ![SQLite](https://img.shields.io/badge/SQLite-hist%C3%B3rico%20append--only-1f2227?style=flat-square&logo=sqlite&logoColor=d6d9de)
-![Testes](https://img.shields.io/badge/pytest-297%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
+![Testes](https://img.shields.io/badge/pytest-300%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
 
 [![Visão Executiva do Hoth Finance](docs/prints/visao-executiva-1920.webp)](https://hothhugo7.github.io/hoth-finance/)
 
@@ -95,8 +95,8 @@ flowchart LR
   `COMMIT` → `integrity_check` → espelho pela API de backup do SQLite; uma cópia por mês fechado
   ([`hoth/banco/gravar.py`](hoth/banco/gravar.py)).
 - **Conciliação em camadas.** Cada boleto é procurado em todos os bancos, no caixa, nos comprovantes, nas faturas e
-  nos malotes — da prova mais forte à mais fraca, parando na primeira que decide. Cada lançamento paga no máximo um
-  título, e o resultado guarda a prova ([`hoth/conciliacao.py`](hoth/conciliacao.py)).
+  nos malotes — da prova mais forte à mais fraca, parando na primeira que decide. Cada lançamento é usado uma vez
+  só — um título, ou vários do mesmo fornecedor quando a soma bate — e o resultado guarda a prova ([`hoth/conciliacao.py`](hoth/conciliacao.py)).
 - **Migração planilha → banco com prova.** Conferência estrita (tipo + valor) de todas as tabelas, e DRE, DFC e
   geração de caixa recalculadas dos dois lados pelas mesmas funções do app. Cada operação de gravação (importar,
   reclassificar, alterar mês fechado, orçamento, DRE Manual, fatura, fechar e reabrir o mês…) é feita na
@@ -141,8 +141,8 @@ O guia de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
 .venv\Scripts\python -m pytest tests
 ```
 
-297 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
-demonstração (todas as telas com dado e nenhuma com erro), a captura dos prints e o próprio site.
+300 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
+demonstração (dado em cada tela nova e números coerentes entre as telas), a captura dos prints e o próprio site.
 
 ## Autor
 

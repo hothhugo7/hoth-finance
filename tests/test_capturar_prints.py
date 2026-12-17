@@ -64,3 +64,11 @@ def test_caminho_local_na_tela_e_barrado():
     assert caminho_local(r"Pasta: C:\Users\Fulano\Documentos")
     assert caminho_local(r"D:\Users\x")
     assert not caminho_local(r"\\servidor\financeiro\2026") and not caminho_local("O arquivo fica na pasta Dados\\Extratos")
+
+
+def test_telas_sem_marca_de_erro_esperam_um_dado_proprio():
+    """Contas a Pagar e Usuários mostram o erro num cartão comum, e a central vazia não tem erro: só o dado prova a tela."""
+    seletores = {t.nome: t.seletor for t in TELAS}
+    assert seletores["pagar"] == ".cp-hoje .cp-lista li"
+    assert seletores["usuarios"] == ".tabela-usuarios tbody tr"
+    assert seletores["central"] == ".central-meta"

@@ -32,7 +32,7 @@ def lanc(id_, banco, data, descricao, valor, documento=""):
 
 
 def test_le_ret_e_id_estavel_com_repeticao():
-    r = ret(linha("20/10/2026", 62052.0, "00487 - IRMAOS DEQUERO ", 461.0),
+    r = ret(linha("20/10/2026", 62052.0, "00487 - IRMAOS VALENTE ", 461.0),
             linha("20/10/2026", "CONTA AGUA ", "01522 - BRK AMBIENTAL", 50.0, par=10.0, dup="/10"),
             linha("20/10/2026", "CONTA AGUA ", "01522 - BRK AMBIENTAL", 60.0, par=10.0, dup="/10"))
     t = r["titulos"]
@@ -69,7 +69,7 @@ def _carteira(*linhas, hoje=D(2026, 10, 14)):
 
 def test_conciliacao_regras():
     c = _carteira(linha("10/10/2026", "111", "00025 - ACUCAREIRA", 573.32),        # lotérica com documento
-                  linha("10/10/2026", "222", "00089 - HOLAMBRA", 162.16),           # lotérica pelo valor
+                  linha("10/10/2026", "222", "00089 - VALE VERDE", 162.16),           # lotérica pelo valor
                   linha("10/10/2026", "333", "00008 - BRF S.A", 2453.27),           # comprovante (nome curto)
                   linha("10/10/2026", "444", "00500 - FULANO", 777.77),             # só valor -> provável
                   linha("10/10/2026", "555", "00600 - CICLANO", 50.0),              # dois candidatos
@@ -77,8 +77,8 @@ def test_conciliacao_regras():
                   linha("10/10/2026", "777", "00800 - CARTAO", 564.47),             # aguardando fatura
                   linha("30/12/2026", "888", "00900 - FUTURO", 10.0))               # a vencer
     c.titulos[6]["marca"] = "aguardando_fatura"
-    lancs = [lanc("L1", "Caixa Loja", D(2026, 10, 12), "00025 - ACUCAREIRA BOA VISTA", -580.0, "000111"),
-             lanc("L2", "Caixa Loja", D(2026, 10, 9), "00089 - COOPERATIVA HOLAMBRA", -162.16),
+    lancs = [lanc("L1", "Caixa Loja", D(2026, 10, 12), "00025 - ACUCAREIRA SANTA LUZIA", -580.0, "000111"),
+             lanc("L2", "Caixa Loja", D(2026, 10, 9), "00089 - COOPERATIVA VALE VERDE", -162.16),
              lanc("L3", "Santander", D(2026, 10, 13), "PAGAMENTO DE TITULO", -2453.27),
              lanc("L4", "Cora", D(2026, 10, 11), "Pix enviado", -777.77),
              lanc("L5", "Santander", D(2026, 10, 10), "PIX", -50.0), lanc("L6", "Caixa Loja", D(2026, 10, 11), "troca", -50.0),
@@ -125,7 +125,7 @@ def test_sem_candidato_nao_pede_para_escolher():
 
 def test_arquivo_de_titulos_grava_le_e_faz_backup(tmp_path):
     arq = ArquivoTitulos(tmp_path / "titulos.xlsx", tmp_path / "bkp")
-    c = _carteira(linha("20/10/2026", 62052.0, "00487 - DEQUERO", 461.0))
+    c = _carteira(linha("20/10/2026", 62052.0, "00487 - VALENTE", 461.0))
     c.malotes.append({"id": "M1", "envio": D(2026, 10, 26), "total_fita": 461.0, "observacao": "",
                       "criado_em": dt.datetime(2026, 10, 26, 18, 0)})
     c.malote_valores.append({"malote": "M1", "ordem": 1, "valor": 461.0, "titulo": c.titulos[0]["id"], "observacao": ""})
@@ -206,8 +206,8 @@ def paga(baixa, venc, doc, fornecedor, devido, pago=None, par=1.0, dup=1.0, comp
 
 
 def test_contas_pagas_tem_o_mesmo_id_e_recusa_outro_relatorio():
-    aberto = ret(linha("20/10/2026", 62052.0, "00487 - IRMAOS DEQUERO ", 461.0))["titulos"][0]
-    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - IRMAOS DEQUERO ", 461.0, 470.5))
+    aberto = ret(linha("20/10/2026", 62052.0, "00487 - IRMAOS VALENTE ", 461.0))["titulos"][0]
+    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - IRMAOS VALENTE ", 461.0, 470.5))
     t = lido["titulos"][0]
     assert t["id"] == aberto["id"] and t["baixa_ret"] == D(2026, 10, 21) and t["valor"] == 461.0 and t["pago_ret"] == 470.5
     with pytest.raises(ValueError, match="contas pagas"):
@@ -216,8 +216,8 @@ def test_contas_pagas_tem_o_mesmo_id_e_recusa_outro_relatorio():
 
 def test_importar_pagas_cria_desconhecido_sem_contar_como_pago():
     c = Carteira()
-    aplicar_importacao(c, ret(linha("20/10/2026", 62052.0, "00487 - DEQUERO", 461.0)))
-    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - DEQUERO", 461.0),
+    aplicar_importacao(c, ret(linha("20/10/2026", 62052.0, "00487 - VALENTE", 461.0)))
+    lido = pagas(paga("21/10/2026", "20/10/2026", 62052.0, "00487 - VALENTE", 461.0),
                  paga("22/10/2026", "22/10/2026", 777.0, "00111 - NUNCA VISTO", 90.0))
     assert len(comparar_importacao_pagas(c, lido)["novos"]) == 1
     aplicar_importacao_pagas(c, lido, hoje=D(2026, 11, 9))

@@ -24,7 +24,7 @@ OFX = """OFXHEADER:100
 <DTPOSTED>20260929000000[0:GMT]</DTPOSTED>
 <TRNAMT>-100.00</TRNAMT>
 <FITID>aa11</FITID>
-<MEMO>Pgto QR Code Pix - AMBEV S.A. - CDD MOGIMIRIM - 07.526.557/0001-00</MEMO>
+<MEMO>Pgto QR Code Pix - BEBIDAS EXEMPLO S.A. - CDD CENTRO - 11.222.333/0001-81</MEMO>
 </STMTTRN>
 </BANKTRANLIST><LEDGERBAL><BALAMT>4178.40</BALAMT></LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>"""
 
@@ -35,7 +35,7 @@ def test_ofx_cora_monta_descricao_igual_ao_historico(tmp_path):
     e = ler_ofx_cora(f)
     l1, l2 = e["lancamentos"]  # ordenados por data
     assert l2["descricao"] == "Transf Pix enviadaLUCIANA PRADO TEIXEIRA" and l2["cpf_cnpj"] == "123.456.789-09"
-    assert l1["descricao"] == "Pgto QR Code PixAMBEV S.A. - CDD MOGIMIRIM"  # nome com " - " no meio
+    assert l1["descricao"] == "Pgto QR Code PixBEBIDAS EXEMPLO S.A. - CDD CENTRO"  # nome com " - " no meio
     assert e["saldo_final"] == 4178.40 and l2["documento"] == "e4be1f0e"
 
 

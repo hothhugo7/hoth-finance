@@ -20,7 +20,7 @@ def linha(doc, fornecedor, pago):
 def test_ret_vira_saidas_da_caixa_loja():
     r = ler_ret_loterica("loterica.xls", [
         CAB,
-        linha(429686.0, "00025 - ACUCAREIRA BOA VISTA LTDA", 573.32),
+        linha(429686.0, "00025 - ACUCAREIRA SANTA LUZIA LTDA", 573.32),
         linha("002207399", "00726 - COOPERATIVA CENTRAL AURORA ", 365.75),
         linha("002207400", "00726 - COOPERATIVA CENTRAL AURORA ", 365.75),
         ["", "", "", "", "", "", "", "", "", "", ""],
@@ -32,7 +32,7 @@ def test_ret_vira_saidas_da_caixa_loja():
     assert l[1]["descricao"] == "00726 - COOPERATIVA CENTRAL AURORA"
     # Mesmo ID do histórico migrado (sem documento); boletos iguais no dia separados pela ocorrência.
     assert l[0]["id"] == id_lancamento("Caixa Loja", dt.date(2026, 9, 23), -573.32,
-                                       "00025 - ACUCAREIRA BOA VISTA LTDA", "", 1)
+                                       "00025 - ACUCAREIRA SANTA LUZIA LTDA", "", 1)
     assert l[1]["id"] != l[2]["id"]
 
 
@@ -47,11 +47,11 @@ def test_regras_fixas_por_codigo_de_fornecedor():
     def lanc(descricao, conta=""):
         return {"banco": "Caixa Loja", "descricao": descricao, "valor": -100.0, "conta": conta}
 
-    historico = [lanc("00487 - IRMAOS DEQUERO", "FORNECEDOR EM GERAL")] * 3 + [
-        lanc("00487 - IRMAOS DEQUERO", "FORNECEDOR DE HORTIFRUTI")] * 2 + [
+    historico = [lanc("00487 - IRMAOS VALENTE", "FORNECEDOR EM GERAL")] * 3 + [
+        lanc("00487 - IRMAOS VALENTE", "FORNECEDOR DE HORTIFRUTI")] * 2 + [
         lanc("00747 - TELEFONICA BRASIL", "TELEFONIA FIXA")] * 3
     clf = Classificador(historico, regras_fixas={"00487": "FORNECEDOR DE HORTIFRUTI", "00747": ""})
-    r = clf.classificar(lanc("00487 - IRMAOS DEQUERO COMERCIO E"))
+    r = clf.classificar(lanc("00487 - IRMAOS VALENTE COMERCIO E"))
     assert (r.conta, r.regra) == ("FORNECEDOR DE HORTIFRUTI", "fixa")
     # "Sempre revisar": histórico consistente vira só sugestão.
     r = clf.classificar(lanc("00747 - TELEFONICA BRASIL"))

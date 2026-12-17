@@ -61,11 +61,11 @@ TELAS = [
     Tela("dre-manual", "#/projecoes/manual"),
     Tela("dre", "#/dre"),
     Tela("dfc", "#/dfc"),
-    Tela("central", "#/central"),
-    Tela("pagar", "#/pagar"),
+    Tela("central", "#/central", ".central-meta"),                 # só aparece com relatório importado
+    Tela("pagar", "#/pagar", ".cp-hoje .cp-lista li"),             # o erro do CP é um cartão comum
     Tela("malote", "#/malote"),
     Tela("historico", "#/config/historico"),
-    Tela("usuarios", "#/config/usuarios"),
+    Tela("usuarios", "#/config/usuarios", ".tabela-usuarios tbody tr"),  # idem
     Tela("importar", "#/importar"),
 ]
 
@@ -234,9 +234,10 @@ def _alvo_pagina(porta: int) -> str:
 
 
 def esperar_tela(cdp: Cdp, tela: Tela, limite: float = 30.0) -> None:
-    """Espera o seletor, o tema e o conteúdo parar de mudar (três leituras iguais seguidas)."""
-    js = (f"(() => {{ const m = document.querySelector({json.dumps(tela.seletor)});"
-          " if (!m || document.querySelector('.carregando')) return '';"
+    """Espera o dado da tela (seletor), o tema e o conteúdo inteiro parar de mudar (três leituras iguais seguidas)."""
+    js = (f"(() => {{ const d = document.querySelector({json.dumps(tela.seletor)});"
+          " const m = document.querySelector('main.conteudo') || d;"
+          " if (!d || document.querySelector('.carregando')) return '';"
           " return m.innerText.length + '|' + (document.documentElement.dataset.tema || 'escuro'); })()")
     fim, anterior, iguais = time.time() + limite, None, 0
     while time.time() < fim:

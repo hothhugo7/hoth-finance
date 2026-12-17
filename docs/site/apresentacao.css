@@ -130,7 +130,7 @@
 
 .notas { list-style: none; counter-reset: nota; margin: 0; padding: 0; display: grid; gap: 18px; }
 .notas li { counter-increment: nota; position: relative; padding-left: 42px; font-size: 15px; color: var(--mudo); line-height: 1.55; }
-.notas li::before, .marca {
+.notas li::before, .ponto {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   font: 600 12.5px/1 var(--titulo); color: var(--texto);
   border: 1.5px solid var(--prata); background: rgba(7, 8, 10, 0.9);
@@ -143,7 +143,7 @@
   position: relative; display: block; border: 1px solid var(--borda-forte); border-radius: 10px; overflow: hidden;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
 }
-.marca {
+.ponto {
   position: absolute; transform: translate(-50%, -50%); pointer-events: none;
   box-shadow: 0 0 0 5px rgba(214, 217, 222, 0.14), 0 6px 18px rgba(0, 0, 0, 0.6);
 }
@@ -285,7 +285,7 @@
 @media (max-width: 600px) {
   .topo-nav nav a:not(.sempre) { display: none; }
   .areas, .passos, .decisoes, .numeros-eng, .galeria { grid-template-columns: minmax(0, 1fr); }
-  .marca { width: 22px; height: 22px; font-size: 11px; box-shadow: 0 0 0 3px rgba(214, 217, 222, 0.14); }
+  .ponto { width: 22px; height: 22px; font-size: 11px; box-shadow: 0 0 0 3px rgba(214, 217, 222, 0.14); }
   .escada li { grid-template-columns: 26px minmax(0, 1fr); }
   .escada .resultado { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 6px; }
   .forca { grid-column: 2; }
