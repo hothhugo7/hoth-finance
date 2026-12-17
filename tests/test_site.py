@@ -48,6 +48,8 @@ def test_imagens_acessiveis_e_dimensionadas():
     for img in imgs("docs/index.html"):
         assert img.get("alt") and img.get("width") and img.get("height"), img
     assert imgs("docs/index.html")[1].get("fetchpriority") == "high"     # o print do topo (0 é o logo)
+    for img in imgs("docs/index.html")[2:]:                               # o resto só carrega quando aparece
+        assert img.get("loading") == "lazy", img
 
 
 def test_caminhos_relativos_que_existem():
@@ -63,12 +65,83 @@ def test_sem_terceiros_e_sem_venda():
         assert proibido not in html
 
 
-def test_secoes_e_metadados():
+KPIS = ["visao-executiva", "evolucao", "orcado", "despesas", "caixa", "forecast", "setores"]
+AREAS = ["visao", "controladoria", "rotina", "dados"]
+
+
+def _paineis(html: str) -> dict[str, str]:
+    """Trecho do HTML de cada role="tabpanel" (do início dele até o próximo painel ou o fim da seção)."""
+    trechos = {}
+    for m in re.finditer(r'<div\b[^>]*role="tabpanel"[^>]*>', html):
+        ident = re.search(r'\bid="([^"]+)"', m.group(0)).group(1)
+        resto = html[m.start():]
+        abre = m.end() - m.start()
+        fim = min((i for i in (resto.find('role="tabpanel"', abre), resto.find("</section>")) if i > 0), default=len(resto))
+        trechos[ident] = resto[:fim]
+    return trechos
+
+
+def test_secoes_da_nova_ordem():
     html = ler("docs/index.html")
-    for s in ("produto", "executiva", "controladoria", "rotina", "dados", "fluxo", "engenharia", "telas"):
-        assert f'id="{s}"' in html
+    ordem = ["produto", "kpis", "experimente", "fluxo", "engenharia"]
+    assert [i for i in re.findall(r'<section\b[^>]*\bid="([^"]+)"', html) if i in ordem] == ordem
+    assert "galeria" not in html
     assert 'property="og:image"' in html and 'rel="canonical"' in html and '"SoftwareApplication"' in html
     assert html.count("<h1") == 1
+
+
+def test_kpis_tem_as_sete_abas_com_print():
+    abas = [a for _t, a in tags("docs/index.html") if a.get("role") == "tab" and a.get("id", "").startswith("kpi-")]
+    assert [a["id"] for a in abas] == [f"kpi-{k}" for k in KPIS]
+    paineis = _paineis(ler("docs/index.html"))
+    for k in KPIS:
+        trecho = paineis[f"painel-kpi-{k}"]
+        assert f'src="prints/{k}-960.webp"' in trecho and f"prints/{k}-1920.webp" in trecho, k
+        assert (DOCS / "prints" / f"{k}-960.webp").exists() and (DOCS / "prints" / f"{k}-1920.webp").exists(), k
+
+
+def test_abas_acessiveis():
+    t = tags("docs/index.html")
+    paineis = {a["id"]: a for _t, a in t if a.get("role") == "tabpanel"}
+    abas = [a for _t, a in t if a.get("role") == "tab"]
+    assert sum(1 for _t, a in t if a.get("role") == "tablist") == 2
+    assert sum(1 for _t, a in t if "data-explorador" in a) == 2
+    assert [a["id"] for a in abas if a["id"].startswith("aba-")] == [f"aba-{x}" for x in AREAS]
+    assert len(abas) == len(AREAS) + len(KPIS)
+    for a in abas:
+        assert a.get("aria-selected") in ("true", "false"), a
+        assert a.get("aria-controls") in paineis, a
+        assert paineis[a["aria-controls"]].get("aria-labelledby") == a["id"], a
+    assert sum(a["aria-selected"] == "true" for a in abas) == 2          # uma aba ativa em cada explorador
+    for k, p in _paineis(ler("docs/index.html")).items():               # lista de telas: botões com aria-pressed
+        for botao in re.findall(r"<button\b[^>]*data-tela=[^>]*>", p):
+            assert 'aria-pressed="' in botao, (k, botao)
+
+
+def test_demonstracao_aponta_para_app():
+    html = ler("docs/index.html")
+    abrir = [attrs for attrs, texto in re.findall(r"<a\b([^>]*)>(.*?)</a>", html, re.S)
+             if "abrir a demonstração" in re.sub(r"<[^>]+>", "", texto).lower()]
+    assert len(abrir) >= 2, "abertura e Experimente"
+    for attrs in abrir:
+        assert re.search(r'\bhref="app/"', attrs), attrs
+    assert "demo.html" not in html
+
+
+def test_explorador_visivel_sem_js():
+    """Sem JavaScript as áreas e as telas aparecem empilhadas; só os controles que precisam de JS (abas, lista) somem."""
+    for _t, a in tags("docs/index.html"):
+        if a.get("role") == "tabpanel" or "tela" in (a.get("class") or "").split():
+            assert "hidden" not in a, a
+    css = ler("docs/site/apresentacao.css")
+    for seletor, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if re.search(r"display:\s*none|visibility:\s*hidden", corpo) and re.search(r"tabpanel|\.painel(?![\w-])|\.telas?(?![\w-])", seletor):
+            assert all(s.strip().startswith(".js") for s in seletor.split(",")), seletor
+
+
+def test_sem_contagem_de_numeros():
+    js = ler("docs/site/apresentacao.js")
+    assert "requestAnimationFrame" not in js and "setInterval" not in js
 
 
 def test_conteudo_visivel_sem_js():

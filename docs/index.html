@@ -25,7 +25,7 @@
 <link rel="preload" href="site/fontes/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="site/fontes/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site/base.css?v=6">
-<link rel="stylesheet" href="site/apresentacao.css?v=3">
+<link rel="stylesheet" href="site/apresentacao.css?v=4">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -44,274 +44,489 @@
 </script>
 </head>
 <body class="apresentacao">
+<div class="fundo" aria-hidden="true"><i class="luz l1"></i><i class="luz l2"></i><i class="luz l3"></i><i class="grao"></i></div>
 <a class="pular" href="#principal">Pular para o conteúdo</a>
 
 <header class="topo-nav">
   <div class="conteudo-largo">
-    <a class="marca" href="#principal" aria-label="Hoth Finance — início"><img src="site/logo_hoth_horizontal.png" width="693" height="200" alt="Hoth Solutions"></a>
-    <nav aria-label="Seções">
-      <a href="#produto">Produto</a>
-      <a href="#telas">Telas</a>
-      <a href="#engenharia">Engenharia</a>
-      <a class="sempre" href="https://github.com/hothhugo7/hoth-finance">Código</a>
-    </nav>
+    <div class="topo-nav-vidro vidro">
+      <a class="marca" href="#principal" aria-label="Hoth Finance — início"><img src="site/logo_hoth_horizontal.png" width="693" height="200" alt="Hoth Solutions"></a>
+      <nav aria-label="Seções">
+        <a href="#produto">Produto</a>
+        <a href="#kpis">KPIs</a>
+        <a class="sempre" href="#experimente">Demonstração</a>
+        <a href="#engenharia">Engenharia</a>
+        <a class="sempre" href="https://github.com/hothhugo7/hoth-finance">Código</a>
+      </nav>
+    </div>
   </div>
 </header>
 
 <main id="principal">
 
-<section class="topo" aria-labelledby="titulo">
-  <div class="conteudo-largo">
-    <span class="sobrelinha">Hoth Solutions</span>
-    <h1 id="titulo">Hoth Finance</h1>
-    <p class="subtitulo">Controladoria financeira para supermercados — do extrato ao resultado do mês.</p>
-    <ul class="fatos">
-      <li>Em uso diário num supermercado</li>
-      <li><span><b>300</b> testes automatizados</span></li>
-      <li>Banco SQLite com histórico que não se apaga</li>
-    </ul>
-    <figure class="janela">
-      <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>Hoth Finance — Visão Executiva</span></div>
-      <a class="ampliar" href="prints/visao-executiva-1920.webp" data-legenda="Visão Executiva: do faturamento ao EBITDA, com o orçamento ao lado">
-        <img src="prints/visao-executiva-960.webp" srcset="prints/visao-executiva-960.webp 960w, prints/visao-executiva-1920.webp 1920w"
-             sizes="(min-width: 1240px) 1140px, 92vw" width="960" height="600" fetchpriority="high" decoding="async"
-             alt="Visão Executiva: cartões de faturamento, CMV, impostos, EBITDA e lucro líquido; do faturamento ao EBITDA; maiores despesas; faturamento mês a mês com o orçado; contas a pagar vencidas">
-      </a>
-    </figure>
-    <p class="nota-dados">Todas as telas desta página usam dados fictícios de demonstração.</p>
+<!-- 1 · Abertura -->
+<section class="abertura" aria-labelledby="titulo">
+  <div class="conteudo-largo abertura-grade">
+    <div class="abertura-texto">
+      <span class="sobrelinha entra">Hoth Solutions</span>
+      <h1 id="titulo" class="entra" style="--d:1">Hoth Finance</h1>
+      <p class="subtitulo entra" style="--d:2">Controladoria financeira para supermercados — do extrato ao resultado do mês.</p>
+      <ul class="fatos entra" style="--d:3">
+        <li class="vidro"><b>300</b> testes automatizados</li>
+        <li class="vidro"><b>37</b> telas e abas</li>
+        <li class="vidro">Histórico que não se apaga</li>
+      </ul>
+      <div class="acoes entra" style="--d:4">
+        <a class="botao primario" href="app/">Abrir a demonstração <span aria-hidden="true">→</span></a>
+        <a class="botao vidro" href="https://github.com/hothhugo7/hoth-finance">Código no GitHub</a>
+      </div>
+      <p class="nota-dados entra" style="--d:5">Em uso diário num supermercado. As telas desta página e a demonstração usam dados fictícios.</p>
+    </div>
+    <div class="palco entra" style="--d:3">
+      <figure class="janela vidro brilho" data-inclina>
+        <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>Hoth Finance — Visão Executiva</span></div>
+        <a class="ampliar" href="prints/visao-executiva-1920.webp" data-legenda="Visão Executiva: do faturamento ao EBITDA, com o orçamento ao lado">
+          <img src="prints/visao-executiva-960.webp" srcset="prints/visao-executiva-960.webp 960w, prints/visao-executiva-1920.webp 1920w"
+               sizes="(min-width: 1240px) 700px, (min-width: 1000px) 56vw, 92vw" width="960" height="600" fetchpriority="high" decoding="async"
+               alt="Visão Executiva: cartões de faturamento, CMV, impostos, EBITDA e lucro líquido; do faturamento ao EBITDA; maiores despesas; faturamento mês a mês com o orçado; contas a pagar vencidas">
+        </a>
+        <div class="kpi-flutua k1 vidro brilho"><span>EBITDA · jan–out</span><b>R$ 115 mil</b><small>margem de 1,9%</small></div>
+        <div class="kpi-flutua k2 vidro brilho"><span>Margem bruta</span><b>17,3%</b><small>do faturamento</small></div>
+      </figure>
+    </div>
   </div>
 </section>
 
+<!-- 2 · O produto, por área -->
 <section class="secao" id="produto" aria-labelledby="t-produto">
-  <div class="conteudo-largo revelar">
-    <span class="rotulo">O produto</span>
-    <h2 id="t-produto">Uma ferramenta de controladoria para quem fecha o mês</h2>
-    <p class="lide">O Hoth Finance reúne extratos bancários, caixa da loja e relatórios do ERP num banco de dados só, aplica o
-      plano de contas da empresa e entrega DRE, DFC e indicadores pela regra oficial de cada número. Todo número abre o
-      que o forma; toda alteração fica no histórico.</p>
-    <ul class="areas">
-      <li><a href="#executiva"><span class="num">01</span><h3>Visão Executiva e KPIs</h3><p>O resultado do período numa tela, com orçamento e setores.</p></a></li>
-      <li><a href="#controladoria"><span class="num">02</span><h3>Controladoria</h3><p>DRE e DFC gerenciais, orçamento e valores de competência.</p></a></li>
-      <li><a href="#rotina"><span class="num">03</span><h3>Rotina do dia</h3><p>Boletos de hoje, relatórios do mês e malote da lotérica.</p></a></li>
-      <li><a href="#dados"><span class="num">04</span><h3>Dados que se explicam</h3><p>Histórico de alterações, usuários e perfis.</p></a></li>
-    </ul>
-  </div>
-</section>
-
-<section class="secao" id="executiva" aria-labelledby="t-executiva">
   <div class="conteudo-largo">
-    <div class="area revelar">
-      <div class="area-cab">
-        <span class="numero">01</span>
-        <h2 id="t-executiva">Visão Executiva e KPIs</h2>
-        <p>Faturamento, CMV, EBITDA e as maiores despesas do período, com o orçamento ao lado. Os indicadores detalham
-          cada tema — e nenhum usa fórmula própria: todos saem da DRE oficial.</p>
-      </div>
-      <figure class="tela">
-        <a class="ampliar print" href="prints/orcado-1920.webp" data-legenda="Orçado × Realizado: desvios, execução e projeção do ano">
-          <img src="prints/orcado-960.webp" srcset="prints/orcado-960.webp 960w, prints/orcado-1920.webp 1920w"
-               sizes="(min-width: 1240px) 700px, (min-width: 860px) 58vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
-               alt="Orçado × Realizado: cartões com orçado e desvio, barras de faturamento orçado e realizado, desvio do EBITDA mês a mês e EBITDA acumulado com a projeção do ano">
-          <span class="ponto" style="left:45.5%;top:25.5%" aria-hidden="true">1</span>
-          <span class="ponto" style="left:94%;top:42%" aria-hidden="true">2</span>
-          <span class="ponto" style="left:31%;top:78%" aria-hidden="true">3</span>
-        </a>
-        <figcaption>KPIs · Orçado × Realizado</figcaption>
-      </figure>
-      <ol class="notas">
-        <li><b>Orçado ao lado do realizado</b>Cada indicador mostra o orçado e o desvio. Desvio positivo é sempre favorável, também nas despesas.</li>
-        <li><b>Desvio do EBITDA mês a mês</b>Acima de zero, melhor que o plano. Verde e vermelho só aparecem quando significam melhora ou piora.</li>
-        <li><b>Projeção do ano</b>Realizado até o último mês fechado; daí em diante, o orçado de cada mês. O fim da linha é o EBITDA projetado.</li>
-      </ol>
+    <div class="cab-secao revelar">
+      <span class="rotulo">O produto, por área</span>
+      <h2 id="t-produto">Uma ferramenta de controladoria para quem fecha o mês</h2>
+      <p class="lide">O Hoth Finance reúne extratos bancários, caixa da loja e relatórios do ERP num banco de dados só, aplica o
+        plano de contas da empresa e entrega DRE, DFC e indicadores pela regra oficial de cada número. Todo número abre o
+        que o forma; toda alteração fica no histórico.</p>
     </div>
-    <div class="extras revelar">
-      <figure class="mini">
-        <a class="ampliar" href="prints/setores-1920.webp" data-legenda="Desempenho por setor: Curva ABC do ERP por setor">
-          <img src="prints/setores-960.webp" srcset="prints/setores-960.webp 960w, prints/setores-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Desempenho por setor: venda, lucro e margem do Mercado, mais vendidos, mais lucro e menor margem">
-        </a>
-        <figcaption><b>Desempenho por setor</b>As Curvas ABC do ERP viram venda, margem e alertas por setor para a reunião.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/visao-executiva-claro-1920.webp" data-legenda="Visão Executiva no tema claro">
-          <img src="prints/visao-executiva-claro-960.webp" srcset="prints/visao-executiva-claro-960.webp 960w, prints/visao-executiva-claro-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Visão Executiva no tema claro, com o menu lateral escuro">
-        </a>
-        <figcaption><b>Tema claro</b>As mesmas telas em grafite claro; o menu continua escuro por causa do logo prateado.</figcaption>
-      </figure>
+
+    <div class="explorador vidro revelar" data-explorador>
+      <div class="abas" role="tablist" aria-label="Áreas do produto">
+        <button type="button" role="tab" id="aba-visao" aria-controls="painel-visao" aria-selected="true">Visão e KPIs</button>
+        <button type="button" role="tab" id="aba-controladoria" aria-controls="painel-controladoria" aria-selected="false">Controladoria</button>
+        <button type="button" role="tab" id="aba-rotina" aria-controls="painel-rotina" aria-selected="false">Rotina do dia</button>
+        <button type="button" role="tab" id="aba-dados" aria-controls="painel-dados" aria-selected="false">Dados e segurança</button>
+      </div>
+
+      <div class="painel ativo" role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" data-grupo="visao">
+        <div class="painel-cab"><h3><span class="numero">01</span> Visão e KPIs</h3>
+          <p>Faturamento, CMV, EBITDA e as maiores despesas do período, com o orçamento ao lado. Os indicadores detalham cada
+            tema — e nenhum usa fórmula própria: todos saem da DRE oficial.</p></div>
+        <div class="painel-corpo">
+          <ul class="lista-telas">
+            <li><button type="button" data-tela="tela-orcado" aria-pressed="true"><b>Orçado × Realizado</b><small>Desvios do orçamento, execução e projeção do ano.</small></button></li>
+            <li><button type="button" data-tela="tela-kpis" aria-pressed="false"><b>KPIs</b><small>As seis análises do mês, todas sobre a DRE oficial.</small></button></li>
+            <li><button type="button" data-tela="tela-setores" aria-pressed="false"><b>Desempenho por setor</b><small>As Curvas ABC do ERP viram venda, margem e alertas.</small></button></li>
+            <li><button type="button" data-tela="tela-claro" aria-pressed="false"><b>Tema claro</b><small>As mesmas telas em grafite claro.</small></button></li>
+          </ul>
+          <div class="telas">
+            <figure class="tela ativa" id="tela-orcado">
+              <a class="ampliar print" href="prints/orcado-1920.webp" data-legenda="Orçado × Realizado: desvios, execução e projeção do ano">
+                <img src="prints/orcado-960.webp" srcset="prints/orcado-960.webp 960w, prints/orcado-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Orçado × Realizado: cartões com orçado e desvio, barras de faturamento orçado e realizado, desvio do EBITDA mês a mês e EBITDA acumulado com a projeção do ano">
+                <span class="ponto" style="left:45.5%;top:25.5%" aria-hidden="true">1</span>
+                <span class="ponto" style="left:94%;top:42%" aria-hidden="true">2</span>
+                <span class="ponto" style="left:31%;top:78%" aria-hidden="true">3</span>
+              </a>
+              <figcaption><b>Orçado × Realizado</b> Desvios do orçamento, execução e projeção do ano.</figcaption>
+              <ol class="notas">
+                <li><b>Orçado ao lado do realizado</b>Cada indicador mostra o orçado e o desvio. Desvio positivo é sempre favorável, também nas despesas.</li>
+                <li><b>Desvio do EBITDA mês a mês</b>Acima de zero, melhor que o plano. Verde e vermelho só aparecem quando significam melhora ou piora.</li>
+                <li><b>Projeção do ano</b>Realizado até o último mês fechado; daí em diante, o orçado de cada mês. O fim da linha é o EBITDA projetado.</li>
+              </ol>
+            </figure>
+            <figure class="tela" id="tela-kpis">
+              <a class="ampliar print" href="prints/kpis-1920.webp" data-legenda="KPIs: as seis análises do mês">
+                <img src="prints/kpis-960.webp" srcset="prints/kpis-960.webp 960w, prints/kpis-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="KPIs: os indicadores por tema">
+              </a>
+              <figcaption><b>KPIs</b> As seis análises do mês, todas sobre a DRE oficial.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-setores">
+              <a class="ampliar print" href="prints/setores-1920.webp" data-legenda="Desempenho por setor: Curva ABC do ERP por setor">
+                <img src="prints/setores-960.webp" srcset="prints/setores-960.webp 960w, prints/setores-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Desempenho por setor: venda, lucro e margem do Mercado, mais vendidos, mais lucro e menor margem">
+              </a>
+              <figcaption><b>Desempenho por setor</b> As Curvas ABC do ERP viram venda, margem e alertas por setor para a reunião.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-claro">
+              <a class="ampliar print" href="prints/visao-executiva-claro-1920.webp" data-legenda="Visão Executiva no tema claro">
+                <img src="prints/visao-executiva-claro-960.webp" srcset="prints/visao-executiva-claro-960.webp 960w, prints/visao-executiva-claro-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Visão Executiva no tema claro, com o menu lateral escuro">
+              </a>
+              <figcaption><b>Tema claro</b> As mesmas telas em grafite claro; o menu continua escuro por causa do logo prateado.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="painel" role="tabpanel" id="painel-controladoria" aria-labelledby="aba-controladoria" data-grupo="controladoria">
+        <div class="painel-cab"><h3><span class="numero">02</span> Controladoria</h3>
+          <p>DRE e DFC gerenciais mês a mês ou acumuladas, em reais ou em % do faturamento. O orçamento é previsto por conta e
+            mês; o que vem de relatório — CMV, tarifas, copa — entra na DRE Manual com a origem registrada.</p></div>
+        <div class="painel-corpo">
+          <ul class="lista-telas">
+            <li><button type="button" data-tela="tela-dre" aria-pressed="true"><b>DRE Gerencial</b><small>Um clique na conta mostra de onde vem o valor.</small></button></li>
+            <li><button type="button" data-tela="tela-dfc" aria-pressed="false"><b>DFC</b><small>Pela data do pagamento, do saldo inicial ao final.</small></button></li>
+            <li><button type="button" data-tela="tela-orcamento" aria-pressed="false"><b>Orçamento</b><small>Previsto por conta e mês, vários meses de uma vez.</small></button></li>
+            <li><button type="button" data-tela="tela-dre-manual" aria-pressed="false"><b>DRE Manual</b><small>Valores de competência, com a origem registrada.</small></button></li>
+          </ul>
+          <div class="telas">
+            <figure class="tela ativa" id="tela-dre">
+              <a class="ampliar print" href="prints/dre-1920.webp" data-legenda="DRE Gerencial mês a mês">
+                <img src="prints/dre-960.webp" srcset="prints/dre-960.webp 960w, prints/dre-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="DRE Gerencial de janeiro a outubro: cartões de faturamento, margem bruta, despesas operacionais, EBITDA e lucro; demonstração do resultado por grupo, mês a mês, com total e % do faturamento">
+                <span class="ponto" style="left:75.5%;top:11.3%" aria-hidden="true">1</span>
+                <span class="ponto" style="left:28.5%;top:38.3%" aria-hidden="true">2</span>
+                <span class="ponto" style="left:70%;top:30.2%" aria-hidden="true">3</span>
+              </a>
+              <figcaption><b>DRE Gerencial</b> Mês a mês ou acumulada; um clique na conta mostra de onde vem o valor.</figcaption>
+              <ol class="notas">
+                <li><b>Um período para todas as telas</b>O filtro De/até escolhido aqui vale também para a Visão Executiva, os KPIs e a DFC.</li>
+                <li><b>Cada conta se explica</b>Um clique abre os lançamentos, os valores digitados e os ajustes que formam o número.</li>
+                <li><b>Mensal ou acumulado, R$ ou %</b>A mesma demonstração lida de quatro jeitos, com exportação para Excel e PDF.</li>
+              </ol>
+            </figure>
+            <figure class="tela" id="tela-dfc">
+              <a class="ampliar print" href="prints/dfc-1920.webp" data-legenda="DFC: fluxo de caixa pela data do pagamento">
+                <img src="prints/dfc-960.webp" srcset="prints/dfc-960.webp 960w, prints/dfc-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="DFC: saldo inicial, entradas, saídas, variação e saldo final; demonstração do fluxo de caixa mês a mês">
+              </a>
+              <figcaption><b>DFC</b> Pela data do pagamento, do saldo inicial dos bancos ao saldo final de cada mês.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-orcamento">
+              <a class="ampliar print" href="prints/orcamento-1920.webp" data-legenda="Controladoria: orçamento previsto por conta e mês">
+                <img src="prints/orcamento-960.webp" srcset="prints/orcamento-960.webp 960w, prints/orcamento-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Orçamento: ferramentas para preencher vários meses e grade de contas por mês">
+              </a>
+              <figcaption><b>Orçamento</b> Previsto por conta e mês, com ferramentas para copiar, reajustar ou distribuir vários meses de uma vez.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-dre-manual">
+              <a class="ampliar print" href="prints/dre-manual-1920.webp" data-legenda="Controladoria: valores de competência digitados na DRE">
+                <img src="prints/dre-manual-960.webp" srcset="prints/dre-manual-960.webp 960w, prints/dre-manual-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="DRE Manual: contas de competência com valores digitados mês a mês">
+              </a>
+              <figcaption><b>DRE Manual</b> Valores de competência por conta e mês; mês fechado pede confirmação para mudar.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="painel" role="tabpanel" id="painel-rotina" aria-labelledby="aba-rotina" data-grupo="rotina">
+        <div class="painel-cab"><h3><span class="numero">03</span> Rotina do dia</h3>
+          <p>O que o financeiro faz toda manhã, numa tela por tarefa: os boletos que vencem hoje, os relatórios do ERP do mês em
+            fechamento e o malote da lotérica. O app lê os arquivos do ERP; ninguém digita o que já está num relatório.</p></div>
+        <div class="painel-corpo">
+          <ul class="lista-telas">
+            <li><button type="button" data-tela="tela-pagar" aria-pressed="true"><b>Contas a Pagar do dia</b><small>Em aberto no ERP é o que falta pagar.</small></button></li>
+            <li><button type="button" data-tela="tela-painel" aria-pressed="false"><b>Painel</b><small>O mês em fechamento e o checklist do dia.</small></button></li>
+            <li><button type="button" data-tela="tela-malote" aria-pressed="false"><b>Malote da lotérica</b><small>A fita vira boletos; o retorno é reconhecido.</small></button></li>
+            <li><button type="button" data-tela="tela-central" aria-pressed="false"><b>Relatórios do mês</b><small>Curvas ABC e CFOP viram propostas para a DRE.</small></button></li>
+            <li><button type="button" data-tela="tela-importar" aria-pressed="false"><b>Importar extrato</b><small>Arraste o arquivo; o que já entrou é ignorado.</small></button></li>
+          </ul>
+          <div class="telas">
+            <figure class="tela ativa" id="tela-pagar">
+              <a class="ampliar print" href="prints/pagar-1920.webp" data-legenda="Contas a Pagar do dia">
+                <img src="prints/pagar-960.webp" srcset="prints/pagar-960.webp 960w, prints/pagar-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Contas a Pagar do dia: faltam 4 boletos, lista do que está em aberto hoje, pagos hoje, em atraso e próximos dias">
+                <span class="ponto" style="left:34.4%;top:28.7%" aria-hidden="true">1</span>
+                <span class="ponto" style="left:34.4%;top:55.5%" aria-hidden="true">2</span>
+                <span class="ponto" style="left:27%;top:67%" aria-hidden="true">3</span>
+              </a>
+              <figcaption><b>Contas a Pagar do dia</b> Só pelo relatório do ERP: o que continua em aberto é o que falta pagar.</figcaption>
+              <ol class="notas">
+                <li><b>O que falta pagar hoje</b>Vem do relatório de contas a pagar do ERP: o que continua em aberto é o que falta pagar.</li>
+                <li><b>Pagos hoje</b>O que saiu do relatório desde a última importação foi pago. Nada para marcar à mão.</li>
+                <li><b>Próximos dias</b>Quantidade e valor dos boletos da semana, para planejar o caixa.</li>
+              </ol>
+            </figure>
+            <figure class="tela" id="tela-painel">
+              <a class="ampliar print" href="prints/painel-1920.webp" data-legenda="Painel: resultados do período e checklist do dia">
+                <img src="prints/painel-960.webp" srcset="prints/painel-960.webp 960w, prints/painel-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Painel: lançamentos, mês em aberto, resultados do período e checklist diário">
+              </a>
+              <figcaption><b>Painel</b> O mês em fechamento, o resultado do período e o checklist do dia.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-malote">
+              <a class="ampliar print" href="prints/malote-1920.webp" data-legenda="Malote da lotérica">
+                <img src="prints/malote-960.webp" srcset="prints/malote-960.webp 960w, prints/malote-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Malote da lotérica: campo para digitar a fita e malotes com boletos que voltaram e sem retorno">
+              </a>
+              <figcaption><b>Malote da lotérica</b> Os valores da fita viram boletos; o retorno é reconhecido pela baixa no ERP depois do envio.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-central">
+              <a class="ampliar print" href="prints/central-1920.webp" data-legenda="Relatórios do mês: propostas para a DRE Manual">
+                <img src="prints/central-960.webp" srcset="prints/central-960.webp 960w, prints/central-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Relatórios do mês: propostas para a DRE Manual e cartões das Curvas ABC, entrada por CFOP e balancete">
+              </a>
+              <figcaption><b>Relatórios do mês</b> Cada relatório do ERP vira proposta para a DRE, com a origem; nada muda até aplicar.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-importar">
+              <a class="ampliar print" href="prints/importar-1920.webp" data-legenda="Importar extrato">
+                <img src="prints/importar-960.webp" srcset="prints/importar-960.webp 960w, prints/importar-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Importar extrato">
+              </a>
+              <figcaption><b>Importar extrato</b> Arraste o arquivo do banco: o app reconhece o banco, ignora o que já entrou e guarda o original.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="painel" role="tabpanel" id="painel-dados" aria-labelledby="aba-dados" data-grupo="dados">
+        <div class="painel-cab"><h3><span class="numero">04</span> Dados e segurança</h3>
+          <p>Cada gravação guarda quem fez, quando, o antes, o depois e o motivo. O histórico não pode ser editado nem apagado —
+            nem pelo administrador. O perfil Consulta vê tudo e não altera nada, e a regra vale no servidor, não só na tela.</p></div>
+        <div class="painel-corpo">
+          <ul class="lista-telas">
+            <li><button type="button" data-tela="tela-historico" aria-pressed="true"><b>Histórico de alterações</b><small>Quem, quando, antes e depois; não se apaga.</small></button></li>
+            <li><button type="button" data-tela="tela-usuarios" aria-pressed="false"><b>Usuários e perfis</b><small>Administrador grava; Consulta só vê.</small></button></li>
+            <li><button type="button" data-tela="tela-entrada" aria-pressed="false"><b>Entrada</b><small>Cada pessoa com o próprio usuário.</small></button></li>
+          </ul>
+          <div class="telas">
+            <figure class="tela ativa" id="tela-historico">
+              <a class="ampliar print" href="prints/historico-1920.webp" data-legenda="Histórico de alterações: quem, quando, antes → depois">
+                <img src="prints/historico-960.webp" srcset="prints/historico-960.webp 960w, prints/historico-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Histórico de alterações: busca, filtros por período, ação e usuário, e a lista com quando, quem, ação, registro e motivo">
+                <span class="ponto" style="left:58%;top:26.8%" aria-hidden="true">1</span>
+                <span class="ponto" style="left:30.2%;top:41.5%" aria-hidden="true">2</span>
+                <span class="ponto" style="left:66.7%;top:41.5%" aria-hidden="true">3</span>
+              </a>
+              <figcaption><b>Histórico de alterações</b> Quem, quando, antes e depois de cada gravação; não se apaga.</figcaption>
+              <ol class="notas">
+                <li><b>Busca e filtros</b>Por período, ação, usuário, conta ou texto.</li>
+                <li><b>Quem e quando</b>Cada linha é uma gravação, com o usuário e o horário.</li>
+                <li><b>Antes → depois</b>O valor anterior, o novo e o motivo informado.</li>
+              </ol>
+            </figure>
+            <figure class="tela" id="tela-usuarios">
+              <a class="ampliar print" href="prints/usuarios-1920.webp" data-legenda="Usuários e perfis">
+                <img src="prints/usuarios-960.webp" srcset="prints/usuarios-960.webp 960w, prints/usuarios-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Usuários: administrador e consulta, com foto, renomear, trocar senha e desativar">
+              </a>
+              <figcaption><b>Usuários e perfis</b> Administrador grava; Consulta só vê. Senha guardada com scrypt.</figcaption>
+            </figure>
+            <figure class="tela" id="tela-entrada">
+              <a class="ampliar print" href="prints/entrada-1920.webp" data-legenda="Entrada com perfis de usuário">
+                <img src="prints/entrada-960.webp" srcset="prints/entrada-960.webp 960w, prints/entrada-1920.webp 1920w"
+                     sizes="(min-width: 1240px) 860px, (min-width: 900px) 66vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                     alt="Entrada do Hoth Finance com o usuário escolhido e o campo de senha">
+              </a>
+              <figcaption><b>Entrada</b> Cada pessoa entra com o próprio usuário; a sessão termina quando o app fecha.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="secao" id="controladoria" aria-labelledby="t-controladoria">
+<!-- 3 · Todos os KPIs -->
+<section class="secao" id="kpis" aria-labelledby="t-kpis">
   <div class="conteudo-largo">
-    <div class="area inverte revelar">
-      <div class="area-cab">
-        <span class="numero">02</span>
-        <h2 id="t-controladoria">Controladoria</h2>
-        <p>DRE e DFC gerenciais mês a mês ou acumuladas, em reais ou em % do faturamento. O orçamento é previsto por
-          conta e mês; o que vem de relatório — CMV, tarifas, copa — entra na DRE Manual com a origem registrada.</p>
-      </div>
-      <figure class="tela">
-        <a class="ampliar print" href="prints/dre-1920.webp" data-legenda="DRE Gerencial mês a mês">
-          <img src="prints/dre-960.webp" srcset="prints/dre-960.webp 960w, prints/dre-1920.webp 1920w"
-               sizes="(min-width: 1240px) 700px, (min-width: 860px) 58vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
-               alt="DRE Gerencial de janeiro a outubro: cartões de faturamento, margem bruta, despesas operacionais, EBITDA e lucro; demonstração do resultado por grupo, mês a mês, com total e % do faturamento">
-          <span class="ponto" style="left:75.5%;top:11.3%" aria-hidden="true">1</span>
-          <span class="ponto" style="left:28.5%;top:38.3%" aria-hidden="true">2</span>
-          <span class="ponto" style="left:70%;top:30.2%" aria-hidden="true">3</span>
-        </a>
-        <figcaption>DRE Gerencial</figcaption>
-      </figure>
-      <ol class="notas">
-        <li><b>Um período para todas as telas</b>O filtro De/até escolhido aqui vale também para a Visão Executiva, os KPIs e a DFC.</li>
-        <li><b>Cada conta se explica</b>Um clique abre os lançamentos, os valores digitados e os ajustes que formam o número.</li>
-        <li><b>Mensal ou acumulado, R$ ou %</b>A mesma demonstração lida de quatro jeitos, com exportação para Excel e PDF.</li>
-      </ol>
+    <div class="cab-secao revelar">
+      <span class="rotulo">Todos os KPIs</span>
+      <h2 id="t-kpis">Sete telas, uma regra só: a DRE oficial</h2>
+      <p class="lide">A Visão Executiva e as seis abas de indicadores. Nenhuma tem fórmula própria: todos os números saem da DRE
+        e da DFC do período escolhido, e o mesmo filtro vale para todas.</p>
     </div>
-    <div class="extras revelar">
-      <figure class="mini">
-        <a class="ampliar" href="prints/orcamento-1920.webp" data-legenda="Controladoria: orçamento previsto por conta e mês">
-          <img src="prints/orcamento-960.webp" srcset="prints/orcamento-960.webp 960w, prints/orcamento-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Orçamento: ferramentas para preencher vários meses e grade de contas por mês">
-        </a>
-        <figcaption><b>Orçamento</b>Previsto por conta e mês, com ferramentas para copiar, reajustar ou distribuir vários meses de uma vez.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/dre-manual-1920.webp" data-legenda="Controladoria: valores de competência digitados na DRE">
-          <img src="prints/dre-manual-960.webp" srcset="prints/dre-manual-960.webp 960w, prints/dre-manual-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="DRE Manual: contas de competência com valores digitados mês a mês">
-        </a>
-        <figcaption><b>DRE Manual</b>Valores de competência por conta e mês; mês fechado pede confirmação para mudar.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/dfc-1920.webp" data-legenda="DFC: fluxo de caixa pela data do pagamento">
-          <img src="prints/dfc-960.webp" srcset="prints/dfc-960.webp 960w, prints/dfc-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="DFC: saldo inicial, entradas, saídas, variação e saldo final; demonstração do fluxo de caixa mês a mês">
-        </a>
-        <figcaption><b>DFC</b>Pela data do pagamento, do saldo inicial dos bancos ao saldo final de cada mês.</figcaption>
-      </figure>
+
+    <div class="explorador explorador-kpis vidro revelar" data-explorador>
+      <div class="abas" role="tablist" aria-label="Indicadores">
+        <button type="button" role="tab" id="kpi-visao-executiva" aria-controls="painel-kpi-visao-executiva" aria-selected="true">Visão Executiva</button>
+        <button type="button" role="tab" id="kpi-evolucao" aria-controls="painel-kpi-evolucao" aria-selected="false">Evolução Financeira</button>
+        <button type="button" role="tab" id="kpi-orcado" aria-controls="painel-kpi-orcado" aria-selected="false">Orçado × Realizado</button>
+        <button type="button" role="tab" id="kpi-despesas" aria-controls="painel-kpi-despesas" aria-selected="false">Contas e Despesas</button>
+        <button type="button" role="tab" id="kpi-caixa" aria-controls="painel-kpi-caixa" aria-selected="false">Caixa</button>
+        <button type="button" role="tab" id="kpi-forecast" aria-controls="painel-kpi-forecast" aria-selected="false">Cash Flow Forecasting</button>
+        <button type="button" role="tab" id="kpi-setores" aria-controls="painel-kpi-setores" aria-selected="false">Desempenho por Setor</button>
+      </div>
+
+      <div class="painel kpi-painel ativo" role="tabpanel" id="painel-kpi-visao-executiva" aria-labelledby="kpi-visao-executiva" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Visão Executiva</h3>
+          <p class="pergunta">Como foi o mês, numa tela só?</p>
+          <p>O resultado do período do faturamento ao EBITDA, com o orçamento ao lado e o que vence a pagar.</p>
+          <ul class="mostra"><li>Faturamento, CMV, impostos, EBITDA e lucro líquido</li><li>Do faturamento ao EBITDA, degrau por degrau</li><li>Maiores despesas e faturamento mês a mês com o orçado</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/visao-executiva-1920.webp" data-legenda="Visão Executiva">
+            <img src="prints/visao-executiva-960.webp" srcset="prints/visao-executiva-960.webp 960w, prints/visao-executiva-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Visão Executiva: cartões de faturamento, CMV, impostos, EBITDA e lucro líquido; do faturamento ao EBITDA; maiores despesas; faturamento mês a mês com o orçado">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-evolucao" aria-labelledby="kpi-evolucao" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Evolução Financeira</h3>
+          <p class="pergunta">O resultado está melhorando mês a mês?</p>
+          <p>Faturamento, EBITDA e despesas mês a mês, com tendência e orçado.</p>
+          <ul class="mostra"><li>Faturamento médio, variação sobre janeiro e desvio do orçado</li><li>Faturamento mensal com o orçado e a tendência</li><li>EBITDA e margem, mensal ou acumulado, e a variação de cada mês</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/evolucao-1920.webp" data-legenda="Evolução Financeira">
+            <img src="prints/evolucao-960.webp" srcset="prints/evolucao-960.webp 960w, prints/evolucao-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Evolução Financeira: faturamento médio, EBITDA do período e desvio do orçado; faturamento mensal com orçado e tendência; variação mensal do faturamento; EBITDA e margem EBITDA; variação mensal do EBITDA">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-orcado" aria-labelledby="kpi-orcado" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Orçado × Realizado</h3>
+          <p class="pergunta">Estamos dentro do plano?</p>
+          <p>Desvios do orçamento, execução e projeção do ano sobre a DRE oficial.</p>
+          <ul class="mostra"><li>Cada indicador com o orçado e o desvio</li><li>Desvio do EBITDA mês a mês</li><li>EBITDA acumulado com a projeção até dezembro</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/orcado-1920.webp" data-legenda="Orçado × Realizado">
+            <img src="prints/orcado-960.webp" srcset="prints/orcado-960.webp 960w, prints/orcado-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Orçado × Realizado: cartões com orçado e desvio, barras de faturamento orçado e realizado, desvio do EBITDA mês a mês e EBITDA acumulado com a projeção do ano">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-despesas" aria-labelledby="kpi-despesas" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Contas e Despesas</h3>
+          <p class="pergunta">Para onde foi o dinheiro?</p>
+          <p>Para onde foi o dinheiro, maiores pagamentos e contas a pagar por vencimento.</p>
+          <ul class="mostra"><li>Total pago por categoria, com a participação de cada uma</li><li>Pagamentos mês a mês</li><li>Maiores contas, fornecedores e lançamentos</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/despesas-1920.webp" data-legenda="Contas e Despesas">
+            <img src="prints/despesas-960.webp" srcset="prints/despesas-960.webp 960w, prints/despesas-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Contas e Despesas: total pago, fornecedores, tributos, pessoal e contas a pagar; para onde foi o dinheiro por categoria; pagamentos mês a mês; maiores contas">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-caixa" aria-labelledby="kpi-caixa" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Caixa</h3>
+          <p class="pergunta">Quanto caixa a operação gerou?</p>
+          <p>Geração de caixa: da operação ao saldo dos bancos, mês a mês.</p>
+          <ul class="mostra"><li>Recebido, pago, geração operacional e saldo nos bancos</li><li>Da geração operacional ao saldo, em degraus</li><li>Geração de caixa e saldo dos bancos mês a mês</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/caixa-1920.webp" data-legenda="Caixa">
+            <img src="prints/caixa-960.webp" srcset="prints/caixa-960.webp 960w, prints/caixa-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Caixa: recebido, pago, geração operacional, geração de caixa e saldo nos bancos; da geração operacional ao saldo; geração de caixa mês a mês; saldo nos bancos">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-forecast" aria-labelledby="kpi-forecast" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Cash Flow Forecasting</h3>
+          <p class="pergunta">Vai faltar dinheiro nas próximas semanas?</p>
+          <p>Próximas semanas, tendência do saldo e o que falta provisionar.</p>
+          <ul class="mostra"><li>Saldo de hoje, vencidos e o programado para 30 dias</li><li>Próximas 5 semanas: recebimento estimado e programado no ERP</li><li>Tendência do saldo e provisão das saídas que não vêm como boleto</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/forecast-1920.webp" data-legenda="Cash Flow Forecasting">
+            <img src="prints/forecast-960.webp" srcset="prints/forecast-960.webp 960w, prints/forecast-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Cash Flow Forecasting: saldo hoje, vencidos, programado e recebimento em 30 dias; próximas 5 semanas; tendência do saldo; provisão das saídas operacionais; obrigações recorrentes">
+          </a>
+        </figure>
+      </div>
+
+      <div class="painel kpi-painel" role="tabpanel" id="painel-kpi-setores" aria-labelledby="kpi-setores" data-grupo="kpis">
+        <div class="kpi-texto">
+          <h3>Desempenho por Setor</h3>
+          <p class="pergunta">Quais setores e produtos dão resultado?</p>
+          <p>Curva ABC do ERP: setores, produtos, alertas e variação.</p>
+          <ul class="mostra"><li>Venda, lucro e margem de cada setor</li><li>Mais vendidos, mais lucro e menor margem</li><li>Alertas de setor para a reunião de resultado</li></ul>
+        </div>
+        <figure class="tela">
+          <a class="ampliar print" href="prints/setores-1920.webp" data-legenda="Desempenho por Setor">
+            <img src="prints/setores-960.webp" srcset="prints/setores-960.webp 960w, prints/setores-1920.webp 1920w"
+                 sizes="(min-width: 1240px) 780px, (min-width: 900px) 62vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
+                 alt="Desempenho por setor: venda, lucro e margem do Mercado, mais vendidos, mais lucro e menor margem">
+          </a>
+        </figure>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="secao" id="rotina" aria-labelledby="t-rotina">
+<!-- 4 · Experimente o app -->
+<section class="secao" id="experimente" aria-labelledby="t-experimente">
   <div class="conteudo-largo">
-    <div class="area revelar">
-      <div class="area-cab">
-        <span class="numero">03</span>
-        <h2 id="t-rotina">Rotina do dia</h2>
-        <p>O que o financeiro faz toda manhã, numa tela por tarefa: os boletos que vencem hoje, os relatórios do ERP do
-          mês em fechamento e o malote da lotérica. O app lê os arquivos do ERP; ninguém digita o que já está num relatório.</p>
+    <div class="experimente vidro brilho revelar">
+      <div class="experimente-texto">
+        <span class="rotulo">Experimente o app</span>
+        <h2 id="t-experimente">O próprio Hoth Finance, no navegador</h2>
+        <p class="lide">Não é vídeo nem imitação: é o aplicativo real, compilado para o navegador, respondendo com o que o servidor
+          devolve sobre um banco de dados fictício.</p>
+        <ul class="pode">
+          <li><b>Navegue pelas 37 telas e abas</b> com todos os menus, como um administrador.</li>
+          <li><b>Troque o período</b> — último mês, trimestres, semestres ou o ano inteiro.</li>
+          <li><b>Abra uma conta da DRE</b> e veja os lançamentos que formam o valor.</li>
+          <li><b>Mude o tema</b> entre escuro e claro.</li>
+        </ul>
+        <p class="selo-demo">Somente leitura · dados fictícios · nada é gravado</p>
+        <a class="botao primario" href="app/">Abrir a demonstração <span aria-hidden="true">→</span></a>
       </div>
-      <figure class="tela">
-        <a class="ampliar print" href="prints/pagar-1920.webp" data-legenda="Contas a Pagar do dia">
-          <img src="prints/pagar-960.webp" srcset="prints/pagar-960.webp 960w, prints/pagar-1920.webp 1920w"
-               sizes="(min-width: 1240px) 700px, (min-width: 860px) 58vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
-               alt="Contas a Pagar do dia: faltam 4 boletos, lista do que está em aberto hoje, pagos hoje, em atraso e próximos dias">
-          <span class="ponto" style="left:34.4%;top:28.7%" aria-hidden="true">1</span>
-          <span class="ponto" style="left:34.4%;top:55.5%" aria-hidden="true">2</span>
-          <span class="ponto" style="left:27%;top:67%" aria-hidden="true">3</span>
-        </a>
-        <figcaption>Contas a Pagar do dia</figcaption>
-      </figure>
-      <ol class="notas">
-        <li><b>O que falta pagar hoje</b>Vem do relatório de contas a pagar do ERP: o que continua em aberto é o que falta pagar.</li>
-        <li><b>Pagos hoje</b>O que saiu do relatório desde a última importação foi pago. Nada para marcar à mão.</li>
-        <li><b>Próximos dias</b>Quantidade e valor dos boletos da semana, para planejar o caixa.</li>
-      </ol>
-    </div>
-    <div class="extras revelar">
-      <figure class="mini">
-        <a class="ampliar" href="prints/central-1920.webp" data-legenda="Relatórios do mês: propostas para a DRE Manual">
-          <img src="prints/central-960.webp" srcset="prints/central-960.webp 960w, prints/central-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Relatórios do mês: propostas para a DRE Manual e cartões das Curvas ABC, entrada por CFOP e balancete">
-        </a>
-        <figcaption><b>Relatórios do mês</b>Cada relatório do ERP vira proposta para a DRE, com a origem; nada muda até aplicar.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/malote-1920.webp" data-legenda="Malote da lotérica">
-          <img src="prints/malote-960.webp" srcset="prints/malote-960.webp 960w, prints/malote-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Malote da lotérica: campo para digitar a fita e malotes com boletos que voltaram e sem retorno">
-        </a>
-        <figcaption><b>Malote</b>Os valores da fita viram boletos; o retorno é reconhecido pela baixa no ERP depois do envio.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/painel-1920.webp" data-legenda="Painel: resultados do período e checklist do dia">
-          <img src="prints/painel-960.webp" srcset="prints/painel-960.webp 960w, prints/painel-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Painel: lançamentos, mês em aberto, resultados do período e checklist diário">
-        </a>
-        <figcaption><b>Painel</b>O mês em fechamento, o resultado do período e o checklist do dia.</figcaption>
+      <figure class="experimente-janela janela">
+        <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>Hoth Finance — Painel</span></div>
+        <img src="prints/painel-960.webp" width="960" height="600" loading="lazy" decoding="async"
+             alt="Painel do Hoth Finance: lançamentos, mês em aberto, resultados do período e checklist diário">
       </figure>
     </div>
   </div>
 </section>
 
-<section class="secao" id="dados" aria-labelledby="t-dados">
-  <div class="conteudo-largo">
-    <div class="area inverte revelar">
-      <div class="area-cab">
-        <span class="numero">04</span>
-        <h2 id="t-dados">Dados que se explicam</h2>
-        <p>Cada gravação guarda quem fez, quando, o antes, o depois e o motivo. O histórico não pode ser editado nem
-          apagado — nem pelo administrador. O perfil Consulta vê tudo e não altera nada, e a regra vale no servidor, não só na tela.</p>
-      </div>
-      <figure class="tela">
-        <a class="ampliar print" href="prints/historico-1920.webp" data-legenda="Histórico de alterações: quem, quando, antes → depois">
-          <img src="prints/historico-960.webp" srcset="prints/historico-960.webp 960w, prints/historico-1920.webp 1920w"
-               sizes="(min-width: 1240px) 700px, (min-width: 860px) 58vw, 92vw" width="960" height="600" loading="lazy" decoding="async"
-               alt="Histórico de alterações: busca, filtros por período, ação e usuário, e a lista com quando, quem, ação, registro e motivo">
-          <span class="ponto" style="left:58%;top:26.8%" aria-hidden="true">1</span>
-          <span class="ponto" style="left:30.2%;top:41.5%" aria-hidden="true">2</span>
-          <span class="ponto" style="left:66.7%;top:41.5%" aria-hidden="true">3</span>
-        </a>
-        <figcaption>Histórico de alterações</figcaption>
-      </figure>
-      <ol class="notas">
-        <li><b>Busca e filtros</b>Por período, ação, usuário, conta ou texto.</li>
-        <li><b>Quem e quando</b>Cada linha é uma gravação, com o usuário e o horário.</li>
-        <li><b>Antes → depois</b>O valor anterior, o novo e o motivo informado.</li>
-      </ol>
-    </div>
-    <div class="extras revelar">
-      <figure class="mini">
-        <a class="ampliar" href="prints/usuarios-1920.webp" data-legenda="Usuários e perfis">
-          <img src="prints/usuarios-960.webp" srcset="prints/usuarios-960.webp 960w, prints/usuarios-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Usuários: administrador e consulta, com foto, renomear, trocar senha e desativar">
-        </a>
-        <figcaption><b>Usuários e perfis</b>Administrador grava; Consulta só vê. Senha guardada com scrypt.</figcaption>
-      </figure>
-      <figure class="mini">
-        <a class="ampliar" href="prints/entrada-1920.webp" data-legenda="Entrada com perfis de usuário">
-          <img src="prints/entrada-960.webp" srcset="prints/entrada-960.webp 960w, prints/entrada-1920.webp 1920w" sizes="(min-width: 860px) 400px, 92vw"
-               width="960" height="600" loading="lazy" decoding="async" alt="Entrada do Hoth Finance com o usuário escolhido e o campo de senha">
-        </a>
-        <figcaption><b>Entrada</b>Cada pessoa entra com o próprio usuário; a sessão termina quando o app fecha.</figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
+<!-- 5 · Do extrato ao resultado -->
 <section class="secao" id="fluxo" aria-labelledby="t-fluxo">
   <div class="conteudo-largo">
-    <div class="revelar">
-      <span class="rotulo">05 · Como funciona</span>
+    <div class="cab-secao revelar">
+      <span class="rotulo">Como funciona</span>
       <h2 id="t-fluxo">Do extrato ao resultado</h2>
       <p class="lide">Quatro passos levam o arquivo do banco até a reunião de resultado.</p>
-      <ol class="passos">
-        <li><h3>Importe</h3><p>Arraste o extrato. O app reconhece o banco pelo arquivo, ignora o que já foi importado e guarda o original.</p></li>
-        <li><h3>Classifique</h3><p>Cada linha chega com a conta proposta. O que o app aprendeu com correções anteriores vale para os parecidos.</p></li>
-        <li><h3>Concilie</h3><p>Cada boleto do ERP é procurado em todos os bancos, no caixa da loja, nos comprovantes, nas faturas e nos malotes.</p></li>
-        <li><h3>Decida</h3><p>DRE, DFC e indicadores se refazem na hora, com a regra oficial de cada número.</p></li>
-      </ol>
     </div>
+    <ol class="passos revelar">
+      <li class="vidro"><h3>Importe</h3><p>Arraste o extrato. O app reconhece o banco pelo arquivo, ignora o que já foi importado e guarda o original.</p></li>
+      <li class="vidro"><h3>Classifique</h3><p>Cada linha chega com a conta proposta. O que o app aprendeu com correções anteriores vale para os parecidos.</p></li>
+      <li class="vidro"><h3>Concilie</h3><p>Cada boleto do ERP é procurado em todos os bancos, no caixa da loja, nos comprovantes, nas faturas e nos malotes.</p></li>
+      <li class="vidro"><h3>Decida</h3><p>DRE, DFC e indicadores se refazem na hora, com a regra oficial de cada número.</p></li>
+    </ol>
     <div class="provas revelar">
       <div class="provas-texto">
         <h3>Quando um boleto foi pago?</h3>
         <p>A conciliação vai da prova mais forte à mais fraca e para na primeira que decide. Cada lançamento é usado uma
           vez só: quita um título, ou vários do mesmo fornecedor quando a soma bate. O resultado diz qual prova decidiu.</p>
       </div>
-      <ol class="escada" aria-label="Provas da conciliação, da mais forte para a mais fraca">
+      <ol class="escada vidro" aria-label="Provas da conciliação, da mais forte para a mais fraca">
         <li style="--f:100%"><h4>Marcação de alguém</h4><p>O que uma pessoa já confirmou vale sobre tudo: pago fora, cancelado, aguardando a fatura.</p><span class="resultado"><span class="selo">decide</span></span><span class="forca" aria-hidden="true"><i></i></span></li>
         <li style="--f:94%"><h4>Fatura do cartão</h4><p>A compra da fatura casa com o título que vence no dia da fatura.</p><span class="resultado"><span class="selo ok">conferido</span></span><span class="forca" aria-hidden="true"><i></i></span></li>
         <li style="--f:88%"><h4>Lotérica e caixa da loja</h4><p>Mesmo código de fornecedor e mesmo documento no lançamento.</p><span class="resultado"><span class="selo ok">conferido</span></span><span class="forca" aria-hidden="true"><i></i></span></li>
@@ -326,14 +541,15 @@
   </div>
 </section>
 
+<!-- 6 · Engenharia -->
 <section class="secao" id="engenharia" aria-labelledby="t-engenharia">
   <div class="conteudo-largo">
-    <div class="revelar">
-      <span class="rotulo">06 · Engenharia</span>
+    <div class="cab-secao revelar">
+      <span class="rotulo">Engenharia</span>
       <h2 id="t-engenharia">Feito para o número da tela ser o número certo</h2>
       <p class="lide">Um aplicativo de desktop em Python e React que roda na rede da loja, com o banco de dados numa pasta compartilhada.</p>
     </div>
-    <div class="arquitetura revelar" role="group" aria-label="Arquitetura: entradas, camadas do aplicativo e saídas">
+    <div class="arquitetura vidro revelar" role="group" aria-label="Arquitetura: entradas, camadas do aplicativo e saídas">
       <div class="arq-lado">
         <h3>Entradas</h3>
         <ul>
@@ -360,35 +576,35 @@
       </div>
     </div>
     <div class="decisoes">
-      <article class="decisao revelar"><h3>Histórico que não se apaga</h3>
+      <article class="decisao vidro brilho revelar"><h3>Histórico que não se apaga</h3>
         <p>Toda gravação registra quem, quando, o antes, o depois e o motivo. Gatilhos do SQLite recusam alterar ou apagar
           uma linha do histórico — a regra está no banco, não na tela.</p>
         <a href="https://github.com/hothhugo7/hoth-finance/blob/main/hoth/banco/esquema.py">hoth/banco/esquema.py</a></article>
-      <article class="decisao revelar"><h3>Conciliação em camadas</h3>
+      <article class="decisao vidro brilho revelar"><h3>Conciliação em camadas</h3>
         <p>Da prova mais forte à mais fraca, parando na primeira que decide. Cada lançamento é usado uma vez só (um título,
           ou vários do mesmo fornecedor quando a soma bate), e o resultado guarda a prova que decidiu.</p>
         <a href="https://github.com/hothhugo7/hoth-finance/blob/main/hoth/conciliacao.py">hoth/conciliacao.py</a></article>
-      <article class="decisao revelar"><h3>Um leitor por formato de banco</h3>
+      <article class="decisao vidro brilho revelar"><h3>Um leitor por formato de banco</h3>
         <p>Cada extrato tem o seu leitor. O app reconhece o arquivo, ignora as linhas que já entraram e guarda o original
           para conferência.</p>
         <a href="https://github.com/hothhugo7/hoth-finance/blob/main/hoth/leitores.py">hoth/leitores.py</a></article>
-      <article class="decisao revelar"><h3>Migração conferida campo a campo</h3>
+      <article class="decisao vidro brilho revelar"><h3>Migração conferida campo a campo</h3>
         <p>Da planilha para o banco: tabela por tabela, campo a campo, sem tolerância. DRE, DFC e geração de caixa
           recalculadas dos dois lados pelas mesmas funções do app.</p>
         <a href="https://github.com/hothhugo7/hoth-finance/blob/main/hoth/banco/conferir.py">hoth/banco/conferir.py</a></article>
-      <article class="decisao revelar"><h3>Contas a pagar sem manutenção</h3>
+      <article class="decisao vidro brilho revelar"><h3>Contas a pagar sem manutenção</h3>
         <p>A tela do dia é alimentada só pelo relatório do ERP: em aberto é o que falta pagar; o que saiu do relatório foi
           pago. Não há marcação para manter à mão.</p>
         <a href="https://github.com/hothhugo7/hoth-finance/blob/main/hoth/cp_dia.py">hoth/cp_dia.py</a></article>
-      <article class="decisao revelar"><h3>Abre pronto para trabalhar</h3>
-        <p>Uma tela de abertura enquanto o servidor local sobe; a interface pede o estado e o plano de contas em paralelo e
-          chega com os números prontos.</p>
-        <a href="https://github.com/hothhugo7/hoth-finance/blob/main/frontend/src/App.tsx">frontend/src/App.tsx</a></article>
+      <article class="decisao vidro brilho revelar"><h3>A demonstração é o app real</h3>
+        <p>O mesmo frontend, compilado em modo demonstração: só leitura, relógio parado e respostas gravadas do servidor de
+          verdade sobre dados fictícios. A versão instalada não leva nada disso.</p>
+        <a href="https://github.com/hothhugo7/hoth-finance/blob/main/frontend/src/vitrine/regras.ts">frontend/src/vitrine/regras.ts</a></article>
     </div>
     <ul class="numeros-eng revelar">
-      <li><b>300</b><span>testes automatizados com pytest</span></li>
-      <li><b>37</b><span>telas e abas, nos temas claro e escuro</span></li>
-      <li><b>0</b><span>recursos de terceiros nesta página</span></li>
+      <li class="vidro"><b>300</b><span>testes automatizados com pytest</span></li>
+      <li class="vidro"><b>37</b><span>telas e abas, nos temas claro e escuro</span></li>
+      <li class="vidro"><b>0</b><span>recursos de terceiros nesta página e na demonstração</span></li>
     </ul>
     <ul class="pilha revelar" aria-label="Tecnologias">
       <li>Python 3.12</li><li>FastAPI</li><li>SQLite</li><li>React 18</li><li>TypeScript</li><li>Vite</li>
@@ -396,50 +612,22 @@
     </ul>
     <p class="links revelar">
       <a href="https://github.com/hothhugo7/hoth-finance">Código no GitHub</a>
-      <a href="demo.html">Demonstração interativa no navegador</a>
+      <a href="app/">Abrir a demonstração</a>
       <a href="https://github.com/hothhugo7/hoth-finance/blob/main/docs/GUIA-DE-USO.md">Guia de uso</a>
     </p>
   </div>
 </section>
 
-<section class="secao" id="telas" aria-labelledby="t-telas">
-  <div class="conteudo-largo">
-    <div class="revelar">
-      <span class="rotulo">07 · Telas</span>
-      <h2 id="t-telas">As telas principais</h2>
-      <p class="lide">Dados fictícios de demonstração. Clique numa tela para vê-la em tela cheia; as setas passam para a próxima.</p>
-    </div>
-    <ul class="galeria" data-grupo="telas">
-      <li><figure class="mini"><a class="ampliar" href="prints/entrada-1920.webp" data-legenda="Entrada"><img src="prints/entrada-960.webp" srcset="prints/entrada-960.webp 960w, prints/entrada-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Entrada com o usuário e o campo de senha"></a><figcaption>Entrada</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/painel-1920.webp" data-legenda="Painel"><img src="prints/painel-960.webp" srcset="prints/painel-960.webp 960w, prints/painel-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Painel com resultados do período e checklist diário"></a><figcaption>Painel</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/visao-executiva-1920.webp" data-legenda="Visão Executiva"><img src="prints/visao-executiva-960.webp" srcset="prints/visao-executiva-960.webp 960w, prints/visao-executiva-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Visão Executiva do faturamento ao EBITDA"></a><figcaption>Visão Executiva</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/visao-executiva-claro-1920.webp" data-legenda="Visão Executiva — tema claro"><img src="prints/visao-executiva-claro-960.webp" srcset="prints/visao-executiva-claro-960.webp 960w, prints/visao-executiva-claro-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Visão Executiva no tema claro"></a><figcaption>Visão Executiva — tema claro</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/kpis-1920.webp" data-legenda="KPIs"><img src="prints/kpis-960.webp" srcset="prints/kpis-960.webp 960w, prints/kpis-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="KPIs: os indicadores por tema"></a><figcaption>KPIs</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/orcado-1920.webp" data-legenda="Orçado × Realizado"><img src="prints/orcado-960.webp" srcset="prints/orcado-960.webp 960w, prints/orcado-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Orçado × Realizado com desvio do EBITDA mês a mês"></a><figcaption>Orçado × Realizado</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/setores-1920.webp" data-legenda="Desempenho por setor"><img src="prints/setores-960.webp" srcset="prints/setores-960.webp 960w, prints/setores-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Desempenho por setor a partir das Curvas ABC"></a><figcaption>Desempenho por setor</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/orcamento-1920.webp" data-legenda="Controladoria — Orçamento"><img src="prints/orcamento-960.webp" srcset="prints/orcamento-960.webp 960w, prints/orcamento-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Orçamento por conta e mês"></a><figcaption>Controladoria — Orçamento</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/dre-manual-1920.webp" data-legenda="Controladoria — DRE Manual"><img src="prints/dre-manual-960.webp" srcset="prints/dre-manual-960.webp 960w, prints/dre-manual-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="DRE Manual com valores de competência"></a><figcaption>Controladoria — DRE Manual</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/dre-1920.webp" data-legenda="DRE Gerencial"><img src="prints/dre-960.webp" srcset="prints/dre-960.webp 960w, prints/dre-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="DRE Gerencial mês a mês"></a><figcaption>DRE Gerencial</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/dfc-1920.webp" data-legenda="DFC"><img src="prints/dfc-960.webp" srcset="prints/dfc-960.webp 960w, prints/dfc-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="DFC pela data do pagamento"></a><figcaption>DFC</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/central-1920.webp" data-legenda="Relatórios do mês"><img src="prints/central-960.webp" srcset="prints/central-960.webp 960w, prints/central-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Relatórios do mês com propostas para a DRE"></a><figcaption>Relatórios do mês</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/pagar-1920.webp" data-legenda="Contas a Pagar do dia"><img src="prints/pagar-960.webp" srcset="prints/pagar-960.webp 960w, prints/pagar-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Contas a Pagar do dia"></a><figcaption>Contas a Pagar do dia</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/malote-1920.webp" data-legenda="Malote da lotérica"><img src="prints/malote-960.webp" srcset="prints/malote-960.webp 960w, prints/malote-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Malote da lotérica"></a><figcaption>Malote</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/historico-1920.webp" data-legenda="Histórico de alterações"><img src="prints/historico-960.webp" srcset="prints/historico-960.webp 960w, prints/historico-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Histórico de alterações"></a><figcaption>Histórico de alterações</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/usuarios-1920.webp" data-legenda="Usuários e perfis"><img src="prints/usuarios-960.webp" srcset="prints/usuarios-960.webp 960w, prints/usuarios-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Usuários e perfis"></a><figcaption>Usuários e perfis</figcaption></figure></li>
-      <li><figure class="mini"><a class="ampliar" href="prints/importar-1920.webp" data-legenda="Importar extrato"><img src="prints/importar-960.webp" srcset="prints/importar-960.webp 960w, prints/importar-1920.webp 1920w" sizes="(min-width: 1020px) 370px, (min-width: 600px) 46vw, 92vw" width="960" height="600" loading="lazy" decoding="async" alt="Importar extrato"></a><figcaption>Importar extrato</figcaption></figure></li>
-    </ul>
-  </div>
-</section>
-
 </main>
 
+<!-- 7 · Rodapé -->
 <footer class="rodape">
   <div class="conteudo-largo">
     <img src="site/logo_hoth_horizontal.png" width="693" height="200" alt="Hoth Solutions" loading="lazy">
-    <span>Hoth Finance · telas com dados fictícios de demonstração</span>
+    <span>Hoth Finance, por Hoth Solutions · telas e demonstração com dados fictícios</span>
     <nav aria-label="Links">
       <a href="https://github.com/hothhugo7/hoth-finance">Código no GitHub</a>
-      <a href="demo.html">Demonstração interativa</a>
+      <a href="app/">Abrir a demonstração</a>
       <a href="https://github.com/hothhugo7/hoth-finance/blob/main/docs/GUIA-DE-USO.md">Guia de uso</a>
     </nav>
   </div>
@@ -452,6 +640,6 @@
   <button type="button" class="proxima" aria-label="Próxima tela">›</button>
 </dialog>
 
-<script src="site/apresentacao.js?v=1" defer></script>
+<script src="site/apresentacao.js?v=2" defer></script>
 </body>
 </html>
