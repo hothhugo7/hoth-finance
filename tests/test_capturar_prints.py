@@ -114,3 +114,11 @@ def test_tamanhos():
     assert TAMANHOS["tablet"][:2] == (768, 1024)
     assert TAMANHOS["computador"][:2] == (1600, 1000)
     assert [TAMANHOS[t][3] for t in ("computador", "tablet", "celular")] == [False, True, True]
+
+
+def test_raiz_da_demo_vira_pasta_de_rede():
+    texto = r"Planilha: C:\Users\Fulano\Projetos\hoth-finance\Demo\Hoth - Fluxo de Caixa Projetado 2026.xlsx"
+    assert mascarar_caminho(texto) == r"Planilha: \\servidor\financeiro\Hoth - Fluxo de Caixa Projetado 2026.xlsx"
+    assert not caminho_local(mascarar_caminho(texto))
+    fech = r"C:\Users\Fulano\Projetos\hoth-finance\Demo\Fechamento Financeiro\2026"
+    assert mascarar_caminho(fech) == r"\\servidor\financeiro\2026"

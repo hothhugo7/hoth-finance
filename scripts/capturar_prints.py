@@ -39,6 +39,8 @@ MARCAS_DE_ERRO = ("aviso-erro", "central-erro", "entrada-erro")
 # A pasta do mês da demonstração aparece na tela de Relatórios do mês: no print vira a pasta de rede que a loja usa
 # (como na instalação real), sem o caminho do computador que gerou a demonstração.
 PASTA_DEMO = r"[A-Za-z]:\\[^<>\n\"]*?\\Fechamento Financeiro"
+PASTA_DEMO_RAIZ = r"[A-Za-z]:\\[^<>\n\"]*?\\Demo(?=\\)"     # planilhas e banco na raiz da demonstração
+PASTAS_DEMO = (PASTA_DEMO, PASTA_DEMO_RAIZ)                         # nesta ordem: a mais funda primeiro
 PASTA_REDE = r"\\servidor\financeiro"
 CAMINHO_LOCAL = r"[A-Za-z]:\\Users\\"
 
@@ -247,7 +249,9 @@ def cartao_compartilhamento(png: bytes, destino: Path) -> Path:
 
 
 def mascarar_caminho(texto: str) -> str:
-    return re.sub(PASTA_DEMO, lambda _m: PASTA_REDE, texto)
+    for padrao in PASTAS_DEMO:
+        texto = re.sub(padrao, lambda _m: PASTA_REDE, texto)
+    return texto
 
 
 def caminho_local(texto: str) -> bool:
@@ -358,7 +362,8 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
         proc = subprocess.Popen([edge, "--headless=new", f"--remote-debugging-port={porta}", f"--user-data-dir={perfil}",
                                  "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-                                 "--hide-scrollbars", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                 "--hide-scrollbars", *(["--disable-gpu"] if bruto else []),   # sem GPU: o mesmo pixel sempre
+                                 "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             cdp = Cdp(_alvo_pagina(porta))
             cdp.chamar("Page.enable")
@@ -388,9 +393,9 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
                 esperar_tela(cdp, tela)
                 if tela_com_erro(cdp.avaliar("document.documentElement.outerHTML")):
                     raise RuntimeError(f"{tela.nome}: a tela mostra erro; confira a demonstração antes do print")
-                cdp.avaliar(f"""(() => {{ const re = new RegExp({json.dumps(PASTA_DEMO)}, 'g');
+                cdp.avaliar(f"""(() => {{ const re = {json.dumps(list(PASTAS_DEMO))}.map((p) => new RegExp(p, 'g'));
                     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-                    while (w.nextNode()) w.currentNode.nodeValue = w.currentNode.nodeValue.replace(re, {json.dumps(PASTA_REDE)}); }})()""")
+                    while (w.nextNode()) w.currentNode.nodeValue = re.reduce((v, r) => v.replace(r, {json.dumps(PASTA_REDE)}), w.currentNode.nodeValue); }})()""")
                 if caminho_local(cdp.avaliar("document.body.innerText")):
                     raise RuntimeError(f"{tela.nome}: a tela mostra um caminho do computador; o print sairia com o nome do usuário")
                 if movel and (lateral := cdp.avaliar(JS_LATERAL)):
@@ -427,7 +432,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:8799")
     ap.add_argument("--usuario", default="Hugo Hoth")
-    ap.add_argument("--senha", required=True)
+    ap.add_argument("--senha", help="obrigatória para capturar")
     ap.add_argument("--saida", type=Path, default=RAIZ / "docs" / "prints")
     ap.add_argument("--so", help="só estas telas, separadas por vírgula")
     ap.add_argument("--edge")
@@ -436,12 +441,13 @@ def main(argv=None) -> int:
     ap.add_argument("--todas", action="store_true", help="todas as telas do app (ROTAS_TODAS), não só as do site")
     ap.add_argument("--comparar", nargs=2, type=Path, metavar=("PASTA_A", "PASTA_B"),
                     help="compara duas capturas brutas pixel a pixel e sai")
-    if "--comparar" in (argv if argv is not None else sys.argv[1:]):
-        a = ap.parse_known_args(argv)[0]
+    a = ap.parse_args(argv)
+    if a.comparar:
         diferentes = comparar(*a.comparar)
         print("\n".join(diferentes) if diferentes else "nenhuma diferença")
         return 1 if diferentes else 0
-    a = ap.parse_args(argv)
+    if not a.senha:
+        ap.error("--senha é obrigatória para capturar")
     so = {s.strip() for s in a.so.split(",")} if a.so else None
     arqs = capturar(a.url.rstrip("/"), a.usuario, a.senha, a.saida, so, a.edge, a.tamanho, a.bruto,
                     ROTAS_TODAS if a.todas else None)
