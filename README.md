@@ -4,12 +4,14 @@
 
 **[Apresentação do produto, com as telas principais → hothhugo7.github.io/hoth-finance](https://hothhugo7.github.io/hoth-finance/)**
 
+**[Demonstração: o próprio app no navegador, só leitura e com dados fictícios → hothhugo7.github.io/hoth-finance/app](https://hothhugo7.github.io/hoth-finance/app/)**
+
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-1f2227?style=flat-square&logo=python&logoColor=d6d9de)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-1f2227?style=flat-square&logo=fastapi&logoColor=d6d9de)
 ![React 18](https://img.shields.io/badge/React-18-1f2227?style=flat-square&logo=react&logoColor=d6d9de)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-1f2227?style=flat-square&logo=typescript&logoColor=d6d9de)
 ![SQLite](https://img.shields.io/badge/SQLite-hist%C3%B3rico%20append--only-1f2227?style=flat-square&logo=sqlite&logoColor=d6d9de)
-![Testes](https://img.shields.io/badge/pytest-300%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
+![Testes](https://img.shields.io/badge/pytest-322%20testes-1f2227?style=flat-square&logo=pytest&logoColor=d6d9de)
 
 [![Visão Executiva do Hoth Finance](docs/prints/visao-executiva-1920.webp)](https://hothhugo7.github.io/hoth-finance/)
 
@@ -19,6 +21,8 @@ gerenciais**, indicadores com orçado × realizado e a rotina do dia (boletos, r
 oficial de cada número e um histórico de alterações que não pode ser editado nem apagado.
 
 > Todas as telas e dados deste repositório são fictícios: empresa, fornecedores, pessoas, valores e caminhos de rede.
+> O site e a demonstração se adaptam ao computador e ao celular: no celular o menu vira gaveta e as tabelas largas
+> rolam dentro do próprio quadro, sem empurrar a página.
 
 ---
 
@@ -33,10 +37,14 @@ oficial de cada número e um histórico de alterações que não pode ser editad
 | Contas a Pagar alimentado só pelo relatório do ERP: em aberto é o que falta pagar, o que saiu do relatório foi pago. Relatórios do mês viram propostas para a DRE; o malote da lotérica reconhece o retorno sozinho. | Cada gravação guarda quem, quando, o antes, o depois e o motivo. Perfil Consulta vê tudo e não altera nada — bloqueado no servidor, não só na tela. |
 
 <details>
-<summary><b>Mais telas</b> — setores, relatórios do mês, malote, orçamento, DFC e tema claro</summary>
+<summary><b>Mais telas</b> — todos os KPIs, setores, relatórios do mês, malote, orçamento, DFC e tema claro</summary>
 
-| Desempenho por setor | Relatórios do mês |
+| Evolução Financeira | Contas e Despesas |
 |---|---|
+| ![Evolução Financeira](docs/prints/evolucao-960.webp) | ![Contas e Despesas](docs/prints/despesas-960.webp) |
+| **Caixa** | **Cash Flow Forecasting** |
+| ![Caixa](docs/prints/caixa-960.webp) | ![Cash Flow Forecasting](docs/prints/forecast-960.webp) |
+| **Desempenho por setor** | **Relatórios do mês** |
 | ![Desempenho por setor](docs/prints/setores-960.webp) | ![Relatórios do mês](docs/prints/central-960.webp) |
 | **Malote da lotérica** | **Orçamento** |
 | ![Malote](docs/prints/malote-960.webp) | ![Orçamento](docs/prints/orcamento-960.webp) |
@@ -111,6 +119,10 @@ flowchart LR
 
 ## Como rodar a demonstração
 
+Sem instalar nada: [a demonstração no navegador](https://hothhugo7.github.io/hoth-finance/app/) é o mesmo frontend,
+compilado em modo demonstração (`npm run build:vitrine`), com as respostas do servidor gravadas sobre o banco fictício
+por [`scripts/gravar_demo_app.py`](scripts/gravar_demo_app.py). Para rodar o app inteiro na sua máquina:
+
 Requisitos: Windows, Python 3.12 e Node 20 (o Excel só é usado quando a fonte de dados é a planilha).
 
 ```bash
@@ -141,7 +153,7 @@ O guia de uso de cada tela está em [docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md).
 .venv\Scripts\python -m pytest tests
 ```
 
-300 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
+322 testes: leitores, classificação, conciliação, DRE/DFC, fechamento, banco e histórico, perfis de acesso, a
 demonstração (dado em cada tela nova e números coerentes entre as telas), a captura dos prints e o próprio site.
 
 ## Autor

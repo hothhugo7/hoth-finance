@@ -1,5 +1,7 @@
 """O site do GitHub Pages (docs/): apresentação do produto, sem recurso de terceiros, legível sem JavaScript."""
 import re
+import subprocess
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -173,3 +175,19 @@ def test_afirmacoes_batem_com_o_codigo():
         assert "no máximo um título" not in texto
     assert "com todas as telas" not in texto                # o site mostra as principais, não as 37
     assert "nenhuma com erro" not in texto                  # os testes da demonstração não abrem todas as telas
+
+
+def test_numeros_batem_com_o_projeto():
+    """Só números conferíveis: os testes que o pytest coleta e as telas de frontend/src/pages, no site e no README."""
+    coleta = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
+                            cwd=RAIZ, capture_output=True, text=True, timeout=300).stdout
+    testes = int(re.search(r"(\d+) tests? collected", coleta).group(1))
+    telas = len(list((RAIZ / "frontend" / "src" / "pages").glob("*.tsx")))
+    site = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", ler("docs/index.html")))
+    readme = ler("README.md")
+    no_site = [int(n) for n in re.findall(r"(\d+) testes", site)]
+    no_readme = [int(n) for n in re.findall(r"(\d+) testes", readme)] + [int(n) for n in re.findall(r"pytest-(\d+)%20testes", readme)]
+    assert len(no_site) >= 2 and len(no_readme) >= 2
+    assert set(no_site) == {testes} and set(no_readme) == {testes}
+    telas_site = [int(n) for n in re.findall(r"(\d+) telas e abas", site + " " + readme)]
+    assert len(telas_site) >= 3 and set(telas_site) == {telas}
