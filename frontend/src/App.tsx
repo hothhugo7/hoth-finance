@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight, FolderInput, ChartNoAxesColumn, ClipboardPaste, CreditCard, FileSpreadsheet, FileUp, LayoutDashboard, Mail, LogOut, Moon, ReceiptText, Rows3, Settings, SlidersHorizontal, Sun, TrendingUp, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, FolderInput, ChartNoAxesColumn, ClipboardPaste, CreditCard, FileSpreadsheet, FileUp, LayoutDashboard, Mail, LogOut, Menu, Moon, ReceiptText, Rows3, Settings, SlidersHorizontal, Sun, TrendingUp, TriangleAlert, X } from "lucide-react";
 import { api, Estado, Pendencias, Tema } from "./api";
 import { fecharAbertura, useAcesso } from "./acesso";
 import { Avatar } from "./components/Avatar";
@@ -80,6 +80,10 @@ export default function App() {
   const [contas, setContas] = useState<string[]>([]);
   const [pendencias, setPendencias] = useState<Pendencias | null>(null);
   const [tema, setTema] = useState<Tema>(() => document.documentElement.dataset.tema === "claro" ? "claro" : "escuro");
+  // Celular e tablet (até 900 px): o menu lateral vira gaveta, aberta pelo botão da barra de cima.
+  const [menuAberto, setMenuAberto] = useState(false);
+  const menuBotao = useRef<HTMLButtonElement>(null);
+  const lateral = useRef<HTMLElement>(null);
   const avisar = useAviso();
   const { ativo: comAcesso, usuario, podeGravar, sair, versaoFoto } = useAcesso();
   const pagina = !podeGravar && SO_ADMIN.includes(rota.pagina) ? "painel" : rota.pagina;
@@ -145,6 +149,25 @@ export default function App() {
     return () => { window.removeEventListener("hashchange", f); window.removeEventListener("keydown", tecla); window.removeEventListener("hoth:atualizar", recarregar); };
   }, [atualizar]);
 
+  useEffect(() => setMenuAberto(false), [rota]);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const menu = lateral.current;
+    menu?.querySelector<HTMLElement>(".nav-item")?.focus();
+    const fechar = () => { setMenuAberto(false); menuBotao.current?.focus(); };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); fechar(); return; }
+      if (e.key !== "Tab" || !menu) return;
+      // o foco não sai da gaveta enquanto ela está aberta
+      const focaveis = [...menu.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]")];
+      const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo?.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro?.focus(); }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [menuAberto]);
+
   const mudarRota = (r: Rota) => {
     window.location.hash = hashDa(r);
     setRota(r);
@@ -154,9 +177,27 @@ export default function App() {
   const bancos = estado?.bancos.map((b) => b.banco) ?? [];
   const vencidos = pendencias?.situacoes.find((s) => s.situacao === "vencido")?.quantidade;
 
+  const tituloMovel = pagina === "config" ? "Configurações" : pagina === "kpis" ? "KPIs" : MENU.find((m) => m.id === pagina)?.rotulo ?? "Painel";
+
   return (
     <div className="app">
-      <aside className="lateral">
+      <header className="barra-movel">
+        <button ref={menuBotao} type="button" className="menu-botao" aria-expanded={menuAberto} aria-controls="menu-lateral"
+                aria-label="Abrir menu" onClick={() => setMenuAberto(true)}>
+          <Menu size={22} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+        <span className="barra-movel-titulo">{tituloMovel}</span>
+        <svg viewBox="0 0 100 100" className="barra-movel-marca" aria-hidden="true">
+          <path d="M8 8 L26 20 L26 50 L54 32 L54 20 L72 8 L72 92 L54 80 L54 52 L26 70 L26 80 L8 92 Z" fill="currentColor" />
+        </svg>
+      </header>
+      <div className={`lateral-fundo ${menuAberto ? "visivel" : ""}`} onClick={() => { setMenuAberto(false); menuBotao.current?.focus(); }}
+           aria-hidden="true" />
+      <aside ref={lateral} id="menu-lateral" className={`lateral ${menuAberto ? "aberta" : ""}`}>
+        <button type="button" className="lateral-fechar" aria-label="Fechar menu"
+                onClick={() => { setMenuAberto(false); menuBotao.current?.focus(); }}>
+          <X size={20} aria-hidden="true" />
+        </button>
         <Logo />
         <nav>
           {grupos.map((g) => (

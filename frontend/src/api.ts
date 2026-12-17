@@ -3,7 +3,9 @@ export class ErroApi extends Error {
 }
 
 async function req<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
-  const r = await fetch(caminho, { cache: "no-store", ...opcoes });
+  const r = import.meta.env.MODE === "vitrine"
+    ? await (await import("./vitrine")).pedir(caminho, opcoes)      // demonstração: respostas gravadas, nada grava
+    : await fetch(caminho, { cache: "no-store", ...opcoes });
   if (!r.ok) {
     let msg = `Erro ${r.status}`;
     try {

@@ -4,7 +4,7 @@ import { useState } from "react";
 export function Avatar({ nome, foto, tamanho = 30, versao = 0 }: { nome: string; foto?: boolean; tamanho?: number; versao?: number }) {
   const [falhou, setFalhou] = useState(false);
   const estilo = { width: tamanho, height: tamanho, fontSize: Math.round(tamanho * 0.42) };
-  if (foto && !falhou) {
+  if (foto && !falhou && import.meta.env.MODE !== "vitrine") {   // a demonstração não grava fotos
     return <img className="avatar" style={estilo} alt="" aria-hidden="true" onError={() => setFalhou(true)}
                 src={`/api/usuarios/foto/${encodeURIComponent(nome)}?v=${versao}`} />;
   }

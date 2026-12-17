@@ -26,6 +26,7 @@ export function Cascata({ passos, formato, rotulo = formato, altura = 280 }: {
   const y = (v: number) => topo + ((mx - v) * (altura - topo - base)) / (mx - mn || 1);
   const cor = (b: (typeof barras)[number]) => (b.total ? "var(--serie)" : b.valor >= 0 ? "var(--cor-3)" : "var(--cor-2)");
   return (
+    <div className="cascata-rolagem">
     <div ref={ref} className="grafico" style={{ height: altura }} onMouseLeave={() => setSobre(null)}>
       {largura > 0 && (
         <svg width={largura} height={altura} role="img" aria-label={`Cascata: ${passos.map((p) => p.nome).join(", ")}`}>
@@ -66,6 +67,7 @@ export function Cascata({ passos, formato, rotulo = formato, altura = 280 }: {
           })}
         </svg>
       )}
+    </div>
     </div>
   );
 }

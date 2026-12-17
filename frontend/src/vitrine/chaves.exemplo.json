@@ -1,0 +1,13 @@
+[
+  ["/api/dre", "/api/dre"],
+  ["/api/despesas?de=2026-01&ate=2026-03", "/api/despesas?ate=2026-03&de=2026-01"],
+  ["/api/lancamentos?banco=&mes=2026-05", "/api/lancamentos?mes=2026-05"],
+  ["/api/dre/detalhe?meses=1%2C2%2C3&conta=3.1.01", "/api/dre/detalhe?conta=3.1.01&meses=1%2C2%2C3"],
+  ["/api/aprendizado?busca=a%C3%A7%C3%BAcar%20cristal&sentido=saida", "/api/aprendizado?busca=a%C3%A7%C3%BAcar+cristal&sentido=saida"],
+  ["/api/cp/buscar?q=p%26g", "/api/cp/buscar?q=p%26g"],
+  ["/api/setores/produto/7891000", "/api/setores/produto/7891000"],
+  ["http://127.0.0.1:8765/api/central?mes=2026-11", "/api/central?mes=2026-11"],
+  ["/api/historico?", "/api/historico"],
+  ["/api/x?b=2&a=1&b=1", "/api/x?a=1&b=2&b=1"],
+  ["/api/x?v=a~b*c", "/api/x?v=a%7Eb*c"]
+]

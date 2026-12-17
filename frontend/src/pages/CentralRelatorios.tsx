@@ -134,7 +134,7 @@ export function CentralRelatorios({ aoGravar }: { aoGravar?: () => void }) {
   }, [mes]);
   useEffect(() => { ler(); }, [ler]);
 
-  if (erro) return <div className="painel-caixa"><p className="nota">Não foi possível abrir a central: {erro}</p></div>;
+  if (erro) return <div className="pagina painel-caixa"><p className="nota">Não foi possível abrir a central: {erro}</p></div>;
   if (!d) return <Carregando texto="Abrindo os relatórios do mês…" />;
 
   const aplicaveis = d.propostas.filter((p) => marcadas.has(p.codigo) && Math.abs(p.diferenca) >= 0.01);
@@ -158,7 +158,7 @@ export function CentralRelatorios({ aoGravar }: { aoGravar?: () => void }) {
   const trocar = (codigo: string) => setMarcadas((s) => { const n = new Set(s); n.has(codigo) ? n.delete(codigo) : n.add(codigo); return n; });
 
   return (
-    <div className="painel-caixa central">
+    <div className="pagina painel-caixa central">
       <div className="central-topo">
         <div className="central-mes">
           <button className="botao discreto" aria-label="Mês anterior" disabled={d.mes <= 1} onClick={() => setMes(d.mes - 1)}><ChevronLeft size={16} /></button>

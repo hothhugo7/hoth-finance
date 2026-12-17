@@ -1,0 +1,126 @@
+/* App em tela estreita: tablet (até 900 px) e celular (até 600 px).
+   Tudo aqui fica dentro das duas faixas de largura; no computador nada muda (os prints de antes e depois são
+   comparados pixel a pixel). Fora delas, só se escondem os elementos que existem para o celular. */
+
+.barra-movel, .lateral-fundo, .lateral-fechar { display: none; }
+
+@media (max-width: 900px) {
+  /* ---------------------------------------------------------- moldura: barra de cima + gaveta */
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .barra-movel {
+    display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 14px 0 6px; box-sizing: border-box;
+    background: #0a0b0d; color: #f4f5f7; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .menu-botao, .lateral-fechar {
+    display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 10px;
+    background: transparent; color: inherit; cursor: pointer;
+  }
+  .menu-botao:hover, .lateral-fechar:hover { background: rgba(255, 255, 255, 0.08); }
+  .menu-botao:focus-visible, .lateral-fechar:focus-visible { outline: 2px solid #c9ced5; outline-offset: -2px; }
+  .barra-movel-titulo { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barra-movel-marca { width: 26px; height: 26px; color: #b8bdc4; flex: none; }
+
+  .lateral {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 61; width: min(300px, 86vw); box-sizing: border-box;
+    padding-top: 14px; transform: translateX(-102%); visibility: hidden; box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+    transition: transform 0.26s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.26s;
+  }
+  .lateral.aberta { transform: none; visibility: visible; transition: transform 0.26s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .lateral-fechar { display: grid; position: absolute; top: 10px; right: 8px; color: #c2c7cf; }
+  .lateral-fundo {
+    display: block; position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.5);
+    opacity: 0; pointer-events: none; transition: opacity 0.26s;
+  }
+  .lateral-fundo.visivel { opacity: 1; pointer-events: auto; }
+  .nav-item { min-height: 44px; }
+  .lateral-rodape .troca-tema, .lateral-rodape .botao-config, .lateral-usuario .icone { min-width: 40px; min-height: 40px; }
+
+  /* ---------------------------------------------------------- página */
+  .pagina { padding: 18px 18px 40px; gap: 14px; }
+  .pagina-cab { flex-direction: column; align-items: stretch; gap: 12px; }
+  .pagina-titulo h1 { font-size: 22px; }
+  .acoes-cab, .filtro-global, .filtro-periodo { flex-wrap: wrap; }
+  .segmentos { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .segmentos button { flex: none; }
+
+  /* abas: uma linha que rola para o lado, sem barra visível */
+  .kpi-abas, .config-abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .kpi-abas::-webkit-scrollbar, .config-abas::-webkit-scrollbar, .segmentos::-webkit-scrollbar { display: none; }
+  .kpi-aba, .config-aba { flex: none; white-space: nowrap; }
+
+  /* grades: menos colunas */
+  .grade-painel, .grade-quatro, .grade-cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grade-situacoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grade-dupla, .grade-dash, .grade-tres, .grade-produtos, .grade-despesas, .composicao, .composicao-unica,
+  .cp-hoje-grade, .duas-colunas { grid-template-columns: minmax(0, 1fr); }
+
+  /* barras de ferramentas: quebram linha; filtros e notas ocupam a linha inteira */
+  .barra-caixa { flex-wrap: wrap; }
+  .bloco-cab { flex-wrap: wrap; row-gap: 8px; }
+  .barra-caixa > .filtro-global, .barra-caixa > .nota { flex: 1 1 100%; min-width: 0; }
+
+  /* tabelas largas rolam dentro do próprio quadro; a página não */
+  .bloco, .cartao.grupo { overflow-x: auto; }
+  .tabela td { overflow-wrap: normal; }
+  div.acoes-linha { width: auto; }
+  .acoes-linha > .nota { white-space: normal; }
+  .cartao-ultimo { overflow-x: auto; }
+  .demo { max-height: 72vh; }
+  .demo .tabela tr td:first-child, .demo .tabela tr th:first-child { width: 190px; min-width: 190px; max-width: 190px; }
+  .tabela-rolagem { max-height: 70vh; }
+
+  /* diálogos e gavetas ocupam a tela */
+  .gaveta { width: min(100vw, 520px); }
+}
+
+@media (max-width: 600px) {
+  .pagina { padding: 14px 12px 36px; }
+  .pagina-titulo h1 { font-size: 20px; }
+  .grade-painel, .grade-situacoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grade-quatro { grid-template-columns: minmax(0, 1fr); }
+  .grade-metricas { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+  /* DRE e DFC: 1ª coluna estreita; TOTAL e % rolam junto (fixos, não sobraria lugar para os meses) */
+  .demo .tabela tr td:first-child, .demo .tabela tr th:first-child { width: 140px; min-width: 140px; max-width: 140px; }
+  .demo-fixas .tabela .col-pct, .demo-fixas .tabela .col-total { position: static; box-shadow: none; }
+
+  /* filtros de período: De/até lado a lado, atalhos numa linha que rola */
+  .filtro-global, .filtro-periodo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .filtro-global label, .filtro-periodo label { display: flex; min-width: 0; }
+  .filtro-global label select, .filtro-periodo label select { flex: 1; min-width: 0; width: auto; }
+  .filtro-global > :not(label), .filtro-periodo > :not(label) { grid-column: 1 / -1; justify-self: start; }
+
+  .cp-cab-acoes strong { white-space: nowrap; }
+  .metrica-valor { font-size: 17px; }
+
+  /* Visão Executiva: linhas da DRE sem a barrinha (nome, valor e %) */
+  .linha-dre { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 10px; padding: 8px 12px; }
+  .linha-contas { grid-template-columns: minmax(0, 1fr) auto; }
+  .linha-dre .fio { display: none; }
+
+  /* cascata do caixa: largura mínima, rola dentro do quadro */
+  .cascata-rolagem { overflow-x: auto; }
+  .cascata-rolagem > .grafico { min-width: 540px; }
+
+  /* Contas a Pagar: a resposta do dia cabe em duas linhas */
+  .cp-resposta { padding: 14px 14px; }
+  .cp-resposta h2 { font-size: 18px; }
+
+  /* malote: Editar e Excluir descem para baixo do resumo */
+  .malote-linha { flex-wrap: wrap; padding: 0 14px 12px; }
+  .malote-linha .malote-cab { flex: 1 1 100%; padding: 12px 2px 0; }
+
+  /* faixa do fechamento do mês: quebra em duas linhas */
+  .fechamento-linha { flex-wrap: wrap; row-gap: 8px; }
+  .fechamento-espaco { display: none; }
+
+  /* tabelas: cada célula numa linha, a tabela rola dentro do quadro (sem espremer a descrição letra por letra) */
+  .tabela th, .tabela td { white-space: nowrap; }
+
+  /* alvos de toque */
+  .botao, .kpi-aba, .config-aba, .segmentos button, .campo { min-height: 40px; }
+
+  .modal-fundo { padding: 0; place-items: stretch; }
+  .modal { width: 100%; max-height: none; height: 100%; border-radius: 0; border: 0; }
+  .gaveta { width: 100vw; border-left: 0; }
+}

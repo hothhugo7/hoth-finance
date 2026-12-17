@@ -161,6 +161,9 @@ select.campo { padding-right: 26px; }
 .tabela-plano td { padding: 6px 8px; }
 .tabela-plano .codigo { width: 60px; }
 .tabela-plano .etiquetas { width: 220px; }
+.tabela-plano td.acoes-linha { display: table-cell; width: 1%; white-space: nowrap; }
+.tabela-plano td.acoes-linha .icone + .icone { margin-left: 4px; }
+.grupo-cab .acoes-linha { width: auto; flex-wrap: nowrap; gap: 4px; margin-top: 0; }
 .acoes-linha { white-space: nowrap; text-align: right; width: 110px; }
 .inativa td { opacity: 0.5; }
 .form { display: grid; gap: 12px; }
@@ -188,15 +191,7 @@ select.campo { padding-right: 26px; }
 .giro { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--borda-forte); border-top-color: var(--prata); animation: giro 0.8s linear infinite; }
 @keyframes giro { to { transform: rotate(360deg); } }
 
-@media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
-  .lateral { flex-direction: row; align-items: center; padding: 10px 16px; overflow-x: auto; }
-  .logo { padding: 0 12px 0 0; }
-  .logo-texto, .lateral-rodape, .nav-item span:not(.selo) { display: none; }
-  nav { flex-direction: row; }
-  .pagina { padding: 20px 16px 40px; }
-  .pagina-cab { flex-direction: column; }
-}
+/* telas estreitas (celular e tablet): movel.css */
 
 /* textos longos (hash, caminhos) não alargam a página */
 .cartao { min-width: 0; overflow-x: auto; }
