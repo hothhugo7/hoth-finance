@@ -276,6 +276,8 @@ body { font-variant-numeric: tabular-nums lining-nums; font-size: 13.5px; -webki
 h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
 h2 { font-size: 13.5px; }
 .pagina { padding: 22px 28px 40px; gap: 14px; max-width: 1480px; }
+/* tabelas mês a mês (DRE, DFC, Controladoria): num monitor largo os meses cabem sem rolar para o lado */
+.pagina.pagina-larga { max-width: none; }
 .pagina-cab { align-items: center; }
 .pagina-titulo { flex: 1; min-width: 0; }
 .sub { margin-top: 3px; font-size: 12.5px; }

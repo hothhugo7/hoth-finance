@@ -33,6 +33,7 @@ LARGURA, ALTURA, DENSIDADE = 1600, 1000, 1.25
 # largura, altura, densidade, móvel (toque e layout de celular)
 TAMANHOS = {"computador": (LARGURA, ALTURA, DENSIDADE, False), "tablet": (768, 1024, 2.0, True), "celular": (375, 812, 2.0, True)}
 VARIANTES = (960, 1920)
+TELA_CHEIA = 1920                  # monitor Full HD: a DRE e a DFC mês a mês inteiras, sem rolar para o lado
 EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
 MARCAS_DE_ERRO = ("aviso-erro", "central-erro", "entrada-erro")
@@ -51,6 +52,13 @@ class Tela:
     rota: str
     seletor: str = "main.conteudo"
     tema: str = "escuro"
+    largura: int | None = None      # janela mais larga só para esta tela (no computador), quando o conteúdo não cabe
+
+
+def janela_do_print(tela: Tela) -> tuple[int, int]:
+    """Largura e altura da janela no print do computador; a altura acompanha a largura (mesma proporção dos outros)."""
+    largura = tela.largura or LARGURA
+    return largura, round(largura * ALTURA / LARGURA)
 
 
 TELAS = [
@@ -62,9 +70,9 @@ TELAS = [
     Tela("orcado", "#/kpis/orcado"),
     Tela("setores", "#/kpis/setores"),
     Tela("orcamento", "#/projecoes/orcamento"),
-    Tela("dre-manual", "#/projecoes/manual"),
-    Tela("dre", "#/dre"),
-    Tela("dfc", "#/dfc"),
+    Tela("dre-manual", "#/projecoes/manual", largura=TELA_CHEIA),   # os 12 meses e o total não cabem em 1600 px
+    Tela("dre", "#/dre", largura=TELA_CHEIA),
+    Tela("dfc", "#/dfc", largura=TELA_CHEIA),
     Tela("central", "#/central", ".central-meta"),                 # só aparece com relatório importado
     Tela("pagar", "#/pagar", ".cp-hoje .cp-lista li"),             # o erro do CP é um cartão comum
     Tela("malote", "#/malote"),
@@ -121,6 +129,14 @@ SEM_ROTA = {
     "RelatorioDre": "folha de impressão da DRE (Imprimir / PDF)",
     "RelatorioDfc": "folha de impressão da DFC (Imprimir / PDF)",
 }
+
+# Quadros que rolam para o lado com algo escondido (a DRE com meses atrás do Total): o print sairia cortado.
+JS_ESCONDIDO = r"""(() => {
+  const m = document.querySelector('main.conteudo'); if (!m) return 'sem a área de conteúdo';
+  const rola = (e) => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
+  return [m, ...m.querySelectorAll('*')].filter((e) => rola(e) && e.scrollWidth > e.clientWidth + 1).slice(0, 4)
+    .map((e) => e.tagName.toLowerCase() + [...e.classList].map((c) => '.' + c).join('') + ` (${e.scrollWidth} > ${e.clientWidth} px)`).join(', ');
+})()"""
 
 # Quanto a página (ou a área de conteúdo, que rola sozinha) passa da largura da tela; e quem passa, para corrigir.
 JS_LATERAL = r"""(() => {
@@ -383,9 +399,9 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
                 if tela.tema != tema_atual:
                     _post(f"{base}/api/preferencias", {"tema": tela.tema}, f"hoth_sessao={token}" if token else "")
                     tema_atual = tela.tema
-                if bruto:
-                    cdp.chamar("Emulation.setDeviceMetricsOverride", width=largura, height=altura,
-                               deviceScaleFactor=densidade, mobile=movel)
+                larg, alt = janela_do_print(tela) if tamanho == "computador" and not bruto else (largura, altura)
+                cdp.chamar("Emulation.setDeviceMetricsOverride", width=larg, height=alt,
+                           deviceScaleFactor=densidade, mobile=movel)
                 cdp.chamar("Page.navigate", url="about:blank")   # recarga completa a cada tela (não só troca de hash)
                 fim = time.time() + 10
                 while cdp.avaliar("location.href") != "about:blank" and time.time() < fim:
@@ -399,6 +415,9 @@ def capturar(base: str, nome: str, senha: str, saida: Path, so: set[str] | None 
                     while (w.nextNode()) w.currentNode.nodeValue = re.reduce((v, r) => v.replace(r, {json.dumps(PASTA_REDE)}), w.currentNode.nodeValue); }})()""")
                 if caminho_local(cdp.avaliar("document.body.innerText")):
                     raise RuntimeError(f"{tela.nome}: a tela mostra um caminho do computador; o print sairia com o nome do usuário")
+                if tamanho == "computador" and not bruto and (escondido := cdp.avaliar(JS_ESCONDIDO)):
+                    raise RuntimeError(f"{tela.nome}: em {larg} px algo fica escondido do lado ({escondido}); "
+                                       "o print sairia cortado — dê mais largura a esta tela em TELAS")
                 if movel and (lateral := cdp.avaliar(JS_LATERAL)):
                     problemas.append(f"{tela.nome}: a página rola para o lado em {largura} px ({lateral})")
                 if bruto:

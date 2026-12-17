@@ -35,12 +35,12 @@ class Pagina:
     def __init__(self, cdp: cp.Cdp, base: str):
         self.cdp, self.base = cdp, base
 
-    def abrir(self, rota: str, largura: int = 1440, altura: int = 900):
+    def abrir(self, rota: str, largura: int = 1440, altura: int = 900, pronto: str = "main .pagina h1"):
         self.cdp.chamar("Emulation.setDeviceMetricsOverride", width=largura, height=altura, deviceScaleFactor=1,
                         mobile=largura < 600)
         self.cdp.chamar("Page.navigate", url="about:blank")
         self.cdp.chamar("Page.navigate", url=f"{self.base}?t={time.time()}{rota}")
-        assert self.esperar("!!document.querySelector('main .pagina h1')"), f"a tela {rota} não abriu"
+        assert self.esperar(f"!!document.querySelector({json.dumps(pronto)})"), f"a tela {rota} não abriu ({pronto})"
 
     def js(self, codigo: str):
         return self.cdp.avaliar(codigo)
@@ -68,6 +68,11 @@ class Pagina:
 
     def erros(self) -> list:
         return self.js("window.__erros")
+
+    def esquecer(self):
+        """Apaga o que a demonstração guardou no navegador (período escolhido, tema), como num perfil novo."""
+        origem = "/".join(self.base.split("/")[:3])
+        self.cdp.chamar("Storage.clearDataForOrigin", origin=origem, storageTypes="local_storage")
 
 
 @pytest.fixture(scope="module")
@@ -153,3 +158,13 @@ def test_faixa_no_celular_diz_dados_ficticios_e_somente_leitura(pagina):
     assert "dados fictícios" in faixa and "somente leitura" in faixa, faixa
     assert pagina.js("(() => { const t = document.querySelector('.vitrine-faixa-texto'); return t.scrollWidth <= t.clientWidth; })()"), \
         "o texto da faixa está cortado"
+
+
+@pytest.mark.parametrize("tela", [t for t in cp.TELAS if t.rota != "#/" and t.tema == "escuro"], ids=lambda t: t.nome)
+def test_print_do_site_mostra_a_tela_sem_esconder_nada_do_lado(pagina, tela):
+    """Na largura do print, nada fica escondido do lado (tabela que rola, coluna pela metade atrás do Total)."""
+    largura, altura = cp.janela_do_print(tela)
+    pagina.esquecer()                   # o print sai de um perfil novo: período padrão, não o que outro teste escolheu
+    pagina.abrir(tela.rota, largura, altura, pronto=tela.seletor)
+    time.sleep(0.6)
+    assert pagina.js(cp.JS_ESCONDIDO) == "", f"{tela.nome} em {largura} px"

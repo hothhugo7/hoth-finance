@@ -29,3 +29,12 @@ def test_entradas_nao_ficam_presas_no_fim():
                 presas.append(f"{arquivo.name}: {seletor} {{ animation: {valor} }}")
     assert achadas >= 10, "o teste não achou as animações de entrada"
     assert not presas, "animações de entrada presas no fim:\n" + "\n".join(presas)
+
+
+def test_telas_de_tabela_larga_usam_a_largura_toda():
+    """DRE, DFC e Controladoria (DRE Manual, orçamento) têm a tabela mês a mês. Com o limite de 1480 px da página,
+    nem num monitor Full HD os meses cabiam: ficavam atrás do Total, e o print saía com coluna pela metade."""
+    css = (SRC / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.pagina\.pagina-larga\s*\{[^}]*max-width:\s*none", css), "falta .pagina.pagina-larga sem limite"
+    for arquivo in ("DreGerencial.tsx", "Dfc.tsx", "Planejamento.tsx"):
+        assert 'className="pagina pagina-larga' in (SRC / "pages" / arquivo).read_text(encoding="utf-8"), arquivo

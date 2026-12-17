@@ -14,7 +14,7 @@ export const SECOES_PLANEJAMENTO: { id: SecaoPlanejamento; rotulo: string; dica:
 /** Controladoria: a parte técnica (orçamento previsto, DRE Manual e ajustes). A leitura do orçado × realizado fica nos KPIs. */
 export function Planejamento({ secao, ir }: { secao: SecaoPlanejamento; ir: (s: SecaoPlanejamento) => void }) {
   return (
-    <section className="pagina">
+    <section className="pagina pagina-larga">
       <header className="pagina-cab"><div><h1>Controladoria</h1></div></header>
       <div className="config-abas" role="tablist">
         {SECOES_PLANEJAMENTO.map(({ id, rotulo, dica, icone: Icone }) => (

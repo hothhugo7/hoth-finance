@@ -2,6 +2,7 @@ import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Save, Search, Trash2 } from "lucide-react";
 import { api, CandidatoMalote, dataBR, dinheiro, Malote as MaloteT, SugestaoMalote, valorBR } from "../api";
 import { Carregando, DataInput, Metrica, Modal, useAviso } from "../components/ui";
+import { contagem } from "../texto";
 
 type Linha = { valor: number; titulo: CandidatoMalote | null; opcoes: CandidatoMalote[]; observacao: string; voltou?: boolean };
 
@@ -240,7 +241,7 @@ export function Malote() {
                         {l.titulo ? (
                           <div>{l.titulo.fornecedor} <span className="mini">· venc. {dataBR(l.titulo.vencimento)} · doc. {l.titulo.documento}{l.voltou ? " · já voltou" : ""}</span>
                             {livres.length > 1 && <button className="link alerta" onClick={() => setEscolhendo(escolhendo === i ? null : i)}>
-                              {livres.length} boletos com esse valor — conferir</button>}</div>
+                              {contagem(livres.length, "boleto", "boletos")} com esse valor — conferir</button>}</div>
                         ) : (
                           <div className="mini alerta">
                             Nenhum boleto em aberto com esse valor{l.opcoes.length ? ` (já está no malote ${l.opcoes[0].outro_malote})` : ""}.
@@ -280,13 +281,13 @@ export function Malote() {
           <div className="malote-linha">
           <button className="malote-cab" onClick={() => setAberto(aberto === m.id ? null : m.id)}>
             <strong>{dataBR(m.envio)}</strong>
-            <span>{m.quantidade} boletos · R$ {dinheiro(m.soma)}</span>
+            <span>{contagem(m.quantidade, "boleto", "boletos")} · R$ {dinheiro(m.soma)}</span>
             <span className="malote-progresso" title={`${m.quantidade - m.pendentes} de ${m.quantidade} voltaram`}>
               <span className="fio"><i style={{ width: `${((m.quantidade - m.pendentes) / m.quantidade) * 100}%` }} /></span>
               <small>{m.quantidade - m.pendentes} de {m.quantidade} voltaram</small>
             </span>
             {m.pendentes
-              ? <span className="etiqueta etiqueta-pend">{m.pendentes} sem retorno · R$ {dinheiro(m.valor_pendente)} · {m.dias} dias</span>
+              ? <span className="etiqueta etiqueta-pend">{m.pendentes} sem retorno · R$ {dinheiro(m.valor_pendente)}{m.dias != null && ` · ${contagem(m.dias, "dia", "dias")}`}</span>
               : <span className="etiqueta etiqueta-ok">tudo voltou</span>}
             {m.total_fita != null && Math.abs(m.total_fita - m.soma) > 0.005 && <span className="mini alerta">fita: R$ {dinheiro(m.total_fita)}</span>}
             {m.para_ligar > 0 && <span className="etiqueta etiqueta-media">{m.para_ligar} para ligar</span>}
@@ -324,7 +325,7 @@ export function Malote() {
                  <button className="botao primario" disabled={!conferido || !mudancas.length} onClick={confirmarEdicao}>Confirmar e gravar</button></>}>
           {mudancas.length ? <ul className="lista-mudancas">{mudancas.map((t, i) => <li key={i}>{t}</li>)}</ul>
             : <p>Nada mudou neste malote.</p>}
-          <p className="nota">Depois da alteração: {linhas.length} boletos · R$ {dinheiro(soma)}. A versão atual vai para o BKP antes de gravar.</p>
+          <p className="nota">Depois da alteração: {contagem(linhas.length, "boleto", "boletos")} · R$ {dinheiro(soma)}. A versão atual vai para o BKP antes de gravar.</p>
           {mudancas.length > 0 && <label className="confirma-malote"><input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} /> Conferi as alterações e estão certas</label>}
         </Modal>
       )}
@@ -345,7 +346,7 @@ export function Malote() {
         <Modal titulo={`Excluir o malote de ${dataBR(excluindo.envio)}?`} aoFechar={() => setExcluindo(null)}
                acoes={<><button className="botao" onClick={() => setExcluindo(null)}>Não excluir</button>
                  <button className="botao primario" disabled={!conferido} onClick={confirmarExclusao}>Excluir malote</button></>}>
-          <p>{excluindo.quantidade} boletos · R$ {dinheiro(excluindo.soma)}. Os boletos que ainda não voltaram deixam de aparecer como "no malote" e voltam a ficar em aberto.</p>
+          <p>{contagem(excluindo.quantidade, "boleto", "boletos")} · R$ {dinheiro(excluindo.soma)}. Os boletos que ainda não voltaram deixam de aparecer como "no malote" e voltam a ficar em aberto.</p>
           <p className="nota">A versão atual vai para o BKP antes de excluir.</p>
           <label className="confirma-malote"><input type="checkbox" checked={conferido} onChange={(e) => setConferido(e.target.checked)} /> Conferi e quero excluir este malote</label>
         </Modal>

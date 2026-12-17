@@ -104,7 +104,7 @@ export function DreGerencial() {
   );
 
   return (
-    <section className="pagina dre-pagina">
+    <section className="pagina pagina-larga dre-pagina">
       <header className="pagina-cab">
         <div className="pagina-titulo">
           <h1>DRE Gerencial</h1>
